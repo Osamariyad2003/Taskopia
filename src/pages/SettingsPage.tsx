@@ -1,0 +1,290 @@
+import { useState } from "react";
+import { useStore } from "../store";
+import { useToast } from "../ToastContext";
+import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
+import { defaultState, getWorkspace } from "../utils";
+import ConfirmDialog from "../components/ConfirmDialog";
+import CreateCityModal from "../components/CreateCityModal";
+
+export default function SettingsPage() {
+  const { state, dispatch } = useStore();
+  const toast = useToast();
+  const [showConfirmReset, setShowConfirmReset] = useState(false);
+  const [createCityOpen, setCreateCityOpen] = useState(false);
+  const [deletingCityId, setDeletingCityId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
+
+  function handleExport() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "taskopia-backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Data exported", "ok");
+  }
+
+  function handleImport() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result as string);
+          dispatch({ type: "IMPORT", state: { ...defaultState(), ...parsed } });
+          toast("Data imported successfully", "ok");
+        } catch {
+          toast("Invalid file format", "err");
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  }
+
+  return (
+    <div className="settings-page">
+      <div className="settings-header">
+        <h1>Settings</h1>
+        <p className="settings-sub">Customize your Taskopia experience</p>
+      </div>
+
+      <div className="settings-sections">
+        <section className="settings-section glass">
+          <div className="cities-sec-head">
+            <div>
+              <h3>Your Cities ({state.cities.length})</h3>
+              <p className="section-desc" style={{ marginBottom: 0 }}>
+                Create multiple independent cities — each with its own skyline, tasks, and theme.
+              </p>
+            </div>
+            <button type="button" className="build-btn" style={{ height: 38 }} onClick={() => setCreateCityOpen(true)}>
+              + New City
+            </button>
+          </div>
+
+          <div className="cities-list">
+            {state.cities.map((city) => {
+              const cWs = getWorkspace(city.workspace);
+              const isActive = city.id === state.activeCityId;
+              const isRenaming = renamingId === city.id;
+              return (
+                <div key={city.id} className={`city-manage-row${isActive ? " active" : ""}`}>
+                  <span className="ns-pop-dot" style={{ background: cWs?.palette[2] || "#7ee0b1" }} />
+                  <div className="city-manage-meta">
+                    {isRenaming ? (
+                      <form
+                        className="city-rename-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (renameText.trim()) {
+                            dispatch({ type: "RENAME_CITY", id: city.id, name: renameText });
+                            toast("City renamed", "ok");
+                          }
+                          setRenamingId(null);
+                        }}
+                      >
+                        <input
+                          className="input"
+                          style={{ height: 32, fontSize: 13 }}
+                          value={renameText}
+                          onChange={(e) => setRenameText(e.target.value)}
+                          autoFocus
+                        />
+                        <button type="submit" className="build-btn" style={{ height: 32, padding: "0 10px", fontSize: 12 }}>
+                          Save
+                        </button>
+                        <button type="button" className="ghost" style={{ height: 32, padding: "0 10px", fontSize: 12 }} onClick={() => setRenamingId(null)}>
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <strong>
+                          {city.name} {isActive && <span className="city-active-tag">Active</span>}
+                        </strong>
+                        <span>
+                          {cWs?.city || city.workspace} · {city.built.length} landmarks · {city.score} pts
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {!isRenaming && (
+                    <div className="city-manage-actions">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          style={{ height: 32, padding: "0 12px", fontSize: 12 }}
+                          onClick={() => {
+                            dispatch({ type: "SWITCH_CITY", id: city.id });
+                            toast(`Switched to "${city.name}"`, "ok");
+                          }}
+                        >
+                          Open
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="ghost"
+                        style={{ height: 32, padding: "0 10px", fontSize: 12 }}
+                        onClick={() => {
+                          setRenamingId(city.id);
+                          setRenameText(city.name);
+                        }}
+                      >
+                        Rename
+                      </button>
+                      {state.cities.length > 1 && (
+                        <button
+                          type="button"
+                          className="ghost danger"
+                          style={{ height: 32, padding: "0 10px", fontSize: 12 }}
+                          onClick={() => setDeletingCityId(city.id)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="settings-section glass">
+          <h3>Theme Cities by Section</h3>
+          <p className="section-desc">Choose your city theme from any section. This changes building styles, colors, and skyline mood.</p>
+          <div className="ws-section-groups">
+            {WORKSPACE_SECTIONS.map((sec) => (
+              <div key={sec.id} className="ws-section-group">
+                <div className="ws-section-label">{sec.label}</div>
+                <div className="ws-select-grid">
+                  {WORKSPACES.filter((ws) => ws.section === sec.id).map((ws) => (
+                    <button
+                      key={ws.id}
+                      className={`ws-select-card${ws.id === state.workspace ? " active" : ""}`}
+                      onClick={() => dispatch({ type: "PICK_WORKSPACE", id: ws.id })}
+                    >
+                      <div className="ws-select-colors">
+                        {ws.palette.map((c, i) => (
+                          <span key={i} className="ws-color-dot" style={{ background: c }} />
+                        ))}
+                      </div>
+                      <strong>{ws.role}</strong>
+                      <span className="ws-select-city">{ws.city}</span>
+                      <span className="ws-select-desc">{ws.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="settings-section glass">
+          <h3>Preferences</h3>
+          <div className="settings-toggles">
+            <label className="settings-toggle">
+              <div>
+                <strong>Reduced Motion</strong>
+                <span>Disable animations and transitions</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={state.settings.reducedMotion}
+                onChange={e => dispatch({ type: "SET_SETTING", key: "reducedMotion", value: e.target.checked })}
+              />
+            </label>
+            <label className="settings-toggle">
+              <div>
+                <strong>Night Mode</strong>
+                <span>Darker colors and dimmed lights</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={state.settings.night}
+                onChange={e => dispatch({ type: "SET_SETTING", key: "night", value: e.target.checked })}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="settings-section glass">
+          <h3>Data</h3>
+          <p className="section-desc">Export your data for backup, import from a previous backup, or reset everything.</p>
+          <div className="settings-data-actions">
+            <button className="ghost" onClick={handleExport}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Export Backup
+            </button>
+            <button className="ghost" onClick={handleImport}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              Import Backup
+            </button>
+            <button className="ghost danger" onClick={() => setShowConfirmReset(true)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+              </svg>
+              Reset Everything
+            </button>
+          </div>
+        </section>
+
+        <section className="settings-section glass">
+          <h3>About</h3>
+          <div className="about-info">
+            <p><strong>Taskopia</strong> — Your productivity builds a living city.</p>
+            <p>Every task you complete builds a landmark. Stay focused with Deep Focus mode. Watch your city grow.</p>
+            <div className="about-stats">
+              <span>Tasks: {state.taskCount}</span>
+              <span>Score: {state.score}</span>
+              <span>CO2: {state.co2}g</span>
+              <span>Focus sessions: {state.focusSessions.length}</span>
+              <span>Created: {new Date(state.createdAt).toLocaleDateString()}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {showConfirmReset && (
+        <ConfirmDialog
+          title="Reset everything?"
+          message="This will delete all cities, tasks, landmarks, and progress. This cannot be undone."
+          confirmLabel="Reset"
+          danger
+          onConfirm={() => { dispatch({ type: "RESET" }); setShowConfirmReset(false); toast("Everything reset", "warn"); }}
+          onCancel={() => setShowConfirmReset(false)}
+        />
+      )}
+
+      {deletingCityId && (
+        <ConfirmDialog
+          title="Delete this city?"
+          message="This will permanently remove this city and its landmarks."
+          confirmLabel="Delete City"
+          danger
+          onConfirm={() => {
+            dispatch({ type: "DELETE_CITY", id: deletingCityId });
+            setDeletingCityId(null);
+            toast("City deleted", "warn");
+          }}
+          onCancel={() => setDeletingCityId(null)}
+        />
+      )}
+
+      {createCityOpen && <CreateCityModal onClose={() => setCreateCityOpen(false)} />}
+    </div>
+  );
+}

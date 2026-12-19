@@ -209,14 +209,17 @@ function normalizeTask(page) {
   const sizeRaw = extractPropByName(props, ["size", "effort", "priority", "estimate"]);
   const themeRaw = extractPropByName(props, ["theme", "category", "type", "area", "project"]);
   const completedAt = extractAnyDate(props) || page.last_edited_time || page.created_time;
+  const createdAt = page.created_time;
 
-  return {
-    id: page.id,
-    title,
-    size: normalizeSize(sizeRaw),
-    theme: normalizeTheme(themeRaw),
-    completedAt,
-  };
+  const size = sizeRaw
+    ? normalizeSize(sizeRaw)
+    : inferSize(title, createdAt, completedAt);
+
+  const theme = themeRaw
+    ? normalizeTheme(themeRaw)
+    : inferTheme(title);
+
+  return { id: page.id, title, size, theme, completedAt };
 }
 
 function extractTitle(props) {
@@ -275,5 +278,63 @@ function normalizeTheme(raw) {
   if (v.includes("stud") || v.includes("learn") || v.includes("campus"))  return "student";
   if (v.includes("found") || v.includes("startup") || v.includes("biz"))  return "founder";
   if (v.includes("athl") || v.includes("sport") || v.includes("fit"))     return "athlete";
+  return null;
+}
+
+// ---- Smart inference when properties are missing ----
+
+function inferSize(title, createdAt, completedAt) {
+  // 1. Time-based: how long between created and completed
+  if (createdAt && completedAt) {
+    const days = (new Date(completedAt) - new Date(createdAt)) / (1000 * 60 * 60 * 24);
+    if (days <= 0.5) return "small";
+    if (days <= 3) return "medium";
+    if (days <= 7) return "large";
+    return "epic";
+  }
+
+  // 2. Keyword-based fallback from task title
+  if (title) {
+    const t = title.toLowerCase();
+    const epicWords = ["launch", "migrate", "rewrite", "redesign", "overhaul", "rebuild", "ship", "release", "mvp", "v1", "v2"];
+    const largeWords = ["build", "implement", "create", "develop", "integrate", "setup", "set up", "architecture", "system", "platform", "api", "auth"];
+    const smallWords = ["fix", "typo", "rename", "update", "tweak", "bump", "patch", "clean", "lint", "format", "minor", "quick", "small"];
+
+    if (epicWords.some((w) => t.includes(w))) return "epic";
+    if (largeWords.some((w) => t.includes(w))) return "large";
+    if (smallWords.some((w) => t.includes(w))) return "small";
+  }
+
+  return "medium";
+}
+
+function inferTheme(title) {
+  if (!title) return null;
+  const t = title.toLowerCase();
+
+  // Dev / tech tasks → office district
+  if (/\b(api|bug|code|deploy|test|ci|cd|git|server|database|db|backend|frontend|css|html|js|ts|react|node|docker|devops|debug|refactor|lint|build|compile|merge|branch|commit|push|pull|endpoint)\b/.test(t))
+    return "developer";
+
+  // Design tasks → designer district
+  if (/\b(design|ui|ux|figma|sketch|mockup|prototype|logo|icon|layout|wireframe|brand|color|font|style|illustration|animation)\b/.test(t))
+    return "designer";
+
+  // Writing tasks → writer district
+  if (/\b(write|doc|blog|article|readme|copy|content|draft|edit|proofread|documentation|report|essay|newsletter|post)\b/.test(t))
+    return "writer";
+
+  // Learning tasks → student district
+  if (/\b(learn|study|course|tutorial|read|research|practice|homework|exam|certificate|lesson|workshop|bootcamp|training)\b/.test(t))
+    return "student";
+
+  // Business tasks → founder district
+  if (/\b(launch|pitch|funding|investor|revenue|marketing|sales|customer|analytics|strategy|roadmap|okr|kpi|meeting|presentation|stakeholder)\b/.test(t))
+    return "founder";
+
+  // Fitness tasks → athlete district
+  if (/\b(run|workout|gym|exercise|training|swim|bike|yoga|stretch|walk|hike|sport|game|match|race)\b/.test(t))
+    return "athlete";
+
   return null;
 }

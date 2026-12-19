@@ -1,19 +1,14 @@
 // api/notion-sync.js
-// Serverless proxy for Workspace World ↔ Notion sync.
-// Works on Vercel out of the box. For Netlify, see notes at bottom.
+// Serverless proxy for Taskopia ↔ Notion sync.
+// Searches the ENTIRE Notion workspace for completed tasks across all databases.
 //
 // Required env vars (set in your hosting dashboard):
-//   NOTION_TOKEN          — Internal integration secret (starts with "secret_")
-//   NOTION_DATABASE_ID    — The Notion database ID (the 32-char hex from the URL)
+//   NOTION_TOKEN — Internal integration secret (starts with "ntn_" or "secret_")
 //
-// Optional overrides for non-default property names:
-//   NOTION_PROP_TITLE      (default: "Name")
-//   NOTION_PROP_STATUS     (default: "Status")
-//   NOTION_PROP_SIZE       (default: "Size")
-//   NOTION_PROP_THEME      (default: "Theme")
-//   NOTION_PROP_COMPLETED  (default: "Completed")
-//   NOTION_STATUS_DONE     (default: "Done")
-//   ALLOWED_ORIGIN         (default: "*", set to your site origin in production)
+// Optional:
+//   NOTION_DATABASE_ID    — If set, only syncs from this database (legacy mode)
+//   NOTION_STATUS_DONE    (default: "Done")
+//   ALLOWED_ORIGIN        (default: "*")
 
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
@@ -21,7 +16,6 @@ const NOTION_VERSION = "2022-06-28";
 export default async function handler(req, res) {
   const ORIGIN = process.env.ALLOWED_ORIGIN || "*";
 
-  // CORS
   res.setHeader("Access-Control-Allow-Origin", ORIGIN);
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -33,30 +27,43 @@ export default async function handler(req, res) {
   }
 
   const token = process.env.NOTION_TOKEN;
-  const databaseId = process.env.NOTION_DATABASE_ID;
-  if (!token || !databaseId) {
-    return res.status(500).json({ error: "Server not configured. Missing NOTION_TOKEN or NOTION_DATABASE_ID." });
+  if (!token) {
+    return res.status(500).json({ error: "Server not configured. Missing NOTION_TOKEN." });
   }
 
-  const PROP = {
-    title:     process.env.NOTION_PROP_TITLE     || "Name",
-    status:    process.env.NOTION_PROP_STATUS    || "Status",
-    size:      process.env.NOTION_PROP_SIZE      || "Size",
-    theme:     process.env.NOTION_PROP_THEME     || "Theme",
-    completed: process.env.NOTION_PROP_COMPLETED || "Completed",
-  };
   const STATUS_DONE = process.env.NOTION_STATUS_DONE || "Done";
+  const singleDbId = process.env.NOTION_DATABASE_ID;
 
   try {
-    const pages = await queryAllPages({
-      databaseId, token, statusProp: PROP.status, statusValue: STATUS_DONE,
+    let tasks;
+
+    if (singleDbId) {
+      // Legacy: single database mode
+      const pages = await queryDatabase(singleDbId, token, STATUS_DONE);
+      tasks = pages.map((p) => normalizeTask(p)).filter((t) => t && t.title);
+    } else {
+      // Full workspace: discover all databases, query each for done tasks
+      const databases = await discoverDatabases(token);
+      const allPages = [];
+      for (const db of databases) {
+        try {
+          const pages = await queryDatabase(db.id, token, STATUS_DONE);
+          allPages.push(...pages);
+        } catch (_) {
+          // skip databases that error (permissions, schema mismatch, etc.)
+        }
+      }
+      tasks = allPages.map((p) => normalizeTask(p)).filter((t) => t && t.title);
+    }
+
+    // Deduplicate by page id
+    const seen = new Set();
+    tasks = tasks.filter((t) => {
+      if (seen.has(t.id)) return false;
+      seen.add(t.id);
+      return true;
     });
 
-    const tasks = pages
-      .map((page) => normalizeTask(page, PROP))
-      .filter((t) => t && t.title);
-
-    // Light edge cache. Tweak as you like.
     res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     return res.status(200).json({ ok: true, count: tasks.length, tasks });
   } catch (err) {
@@ -64,19 +71,49 @@ export default async function handler(req, res) {
   }
 }
 
-// ---- Notion query with pagination ----
-async function queryAllPages({ databaseId, token, statusProp, statusValue }) {
+// ---- Discover all databases the integration has access to ----
+async function discoverDatabases(token) {
+  const databases = [];
+  let cursor = undefined;
+
+  do {
+    const body = { filter: { value: "database", property: "object" }, page_size: 100 };
+    if (cursor) body.start_cursor = cursor;
+
+    const resp = await fetch(`${NOTION_API}/search`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Notion-Version": NOTION_VERSION,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!resp.ok) throw new Error(`Notion search ${resp.status}: ${await resp.text()}`);
+    const data = await resp.json();
+    databases.push(...data.results);
+    cursor = data.has_more ? data.next_cursor : null;
+  } while (cursor);
+
+  return databases;
+}
+
+// ---- Query a single database for completed tasks ----
+async function queryDatabase(databaseId, token, statusValue) {
   let cursor = undefined;
   const all = [];
+
+  // Find the status/select property name
+  const statusProp = await findStatusProperty(databaseId, token);
+  if (!statusProp) return [];
 
   do {
     const body = {
       page_size: 100,
       filter: {
-        // Try `status` property type first; if your column is `select`, switch in Notion to a Status type
-        // or change `status` to `select` below.
-        property: statusProp,
-        status: { equals: statusValue },
+        property: statusProp.name,
+        [statusProp.type]: { equals: statusValue },
       },
       sorts: [{ timestamp: "last_edited_time", direction: "ascending" }],
     };
@@ -93,9 +130,9 @@ async function queryAllPages({ databaseId, token, statusProp, statusValue }) {
     });
 
     if (!resp.ok) {
-      // Fall back to `select` filter if `status` type isn't used
-      if (resp.status === 400) {
-        const retryBody = { ...body, filter: { property: statusProp, select: { equals: statusValue } } };
+      if (resp.status === 400 && statusProp.type === "status") {
+        // Retry with select filter
+        const retryBody = { ...body, filter: { property: statusProp.name, select: { equals: statusValue } } };
         const retry = await fetch(`${NOTION_API}/databases/${databaseId}/query`, {
           method: "POST",
           headers: {
@@ -105,13 +142,13 @@ async function queryAllPages({ databaseId, token, statusProp, statusValue }) {
           },
           body: JSON.stringify(retryBody),
         });
-        if (!retry.ok) throw new Error(`Notion ${retry.status}: ${await retry.text()}`);
+        if (!retry.ok) return all;
         const data = await retry.json();
         all.push(...data.results);
         cursor = data.has_more ? data.next_cursor : null;
         continue;
       }
-      throw new Error(`Notion ${resp.status}: ${await resp.text()}`);
+      return all;
     }
 
     const data = await resp.json();
@@ -122,13 +159,54 @@ async function queryAllPages({ databaseId, token, statusProp, statusValue }) {
   return all;
 }
 
+// ---- Find the status/select property in a database ----
+async function findStatusProperty(databaseId, token) {
+  const resp = await fetch(`${NOTION_API}/databases/${databaseId}`, {
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Notion-Version": NOTION_VERSION,
+    },
+  });
+
+  if (!resp.ok) return null;
+  const db = await resp.json();
+  const props = db.properties || {};
+
+  // Look for a "status" or "select" property that likely tracks task state
+  const statusNames = ["status", "state", "stage", "progress", "task status"];
+  for (const [name, prop] of Object.entries(props)) {
+    if (prop.type === "status" || prop.type === "select") {
+      if (statusNames.includes(name.toLowerCase())) {
+        return { name, type: prop.type };
+      }
+    }
+  }
+
+  // Fallback: any status-type property
+  for (const [name, prop] of Object.entries(props)) {
+    if (prop.type === "status") return { name, type: "status" };
+  }
+
+  // Fallback: any select-type property with "Done" as an option
+  for (const [name, prop] of Object.entries(props)) {
+    if (prop.type === "select") {
+      const options = prop.select?.options || [];
+      if (options.some((o) => o.name === "Done" || o.name === "done" || o.name === "Complete")) {
+        return { name, type: "select" };
+      }
+    }
+  }
+
+  return null;
+}
+
 // ---- Mapping a Notion page → { id, title, size, theme, completedAt } ----
-function normalizeTask(page, PROP) {
+function normalizeTask(page) {
   const props = page.properties || {};
-  const title = extractTitle(props[PROP.title]);
-  const sizeRaw = extractSelect(props[PROP.size]);
-  const themeRaw = extractSelect(props[PROP.theme]);
-  const completedAt = extractDate(props[PROP.completed]) || page.last_edited_time || page.created_time;
+  const title = extractTitle(props);
+  const sizeRaw = extractPropByName(props, ["size", "effort", "priority", "estimate"]);
+  const themeRaw = extractPropByName(props, ["theme", "category", "type", "area", "project"]);
+  const completedAt = extractAnyDate(props) || page.last_edited_time || page.created_time;
 
   return {
     id: page.id,
@@ -139,30 +217,43 @@ function normalizeTask(page, PROP) {
   };
 }
 
-function extractTitle(prop) {
-  if (!prop) return "";
-  if (prop.type === "title")     return (prop.title     || []).map((t) => t.plain_text).join("").trim();
-  if (prop.type === "rich_text") return (prop.rich_text || []).map((t) => t.plain_text).join("").trim();
+function extractTitle(props) {
+  for (const prop of Object.values(props)) {
+    if (prop.type === "title") {
+      return (prop.title || []).map((t) => t.plain_text).join("").trim();
+    }
+  }
   return "";
+}
+
+function extractPropByName(props, names) {
+  for (const [key, prop] of Object.entries(props)) {
+    if (names.includes(key.toLowerCase())) {
+      return extractSelect(prop);
+    }
+  }
+  return null;
 }
 
 function extractSelect(prop) {
   if (!prop) return null;
-  if (prop.type === "select")        return prop.select?.name?.trim() || null;
-  if (prop.type === "status")        return prop.status?.name?.trim() || null;
-  if (prop.type === "multi_select")  return prop.multi_select?.[0]?.name?.trim() || null;
+  if (prop.type === "select")       return prop.select?.name?.trim() || null;
+  if (prop.type === "status")       return prop.status?.name?.trim() || null;
+  if (prop.type === "multi_select") return prop.multi_select?.[0]?.name?.trim() || null;
+  if (prop.type === "rich_text")    return (prop.rich_text || []).map((t) => t.plain_text).join("").trim() || null;
   return null;
 }
 
-function extractDate(prop) {
-  if (!prop) return null;
-  if (prop.type === "date")              return prop.date?.start || null;
-  if (prop.type === "last_edited_time")  return prop.last_edited_time;
-  if (prop.type === "created_time")      return prop.created_time;
+function extractAnyDate(props) {
+  const dateNames = ["completed", "completed at", "done at", "finished", "date", "due", "due date"];
+  for (const [key, prop] of Object.entries(props)) {
+    if (dateNames.includes(key.toLowerCase()) && prop.type === "date") {
+      return prop.date?.start || null;
+    }
+  }
   return null;
 }
 
-// Map free-form Notion values into the four sizes the app uses.
 function normalizeSize(raw) {
   if (!raw) return "medium";
   const v = String(raw).toLowerCase();
@@ -173,7 +264,6 @@ function normalizeSize(raw) {
   return "medium";
 }
 
-// Map Notion theme names → Workspace World workspace IDs.
 function normalizeTheme(raw) {
   if (!raw) return null;
   const v = String(raw).toLowerCase();
@@ -185,18 +275,3 @@ function normalizeTheme(raw) {
   if (v.includes("athl") || v.includes("sport") || v.includes("fit"))     return "athlete";
   return null;
 }
-
-/* ---------------------------------------------------------------
- * Netlify Functions adapter:
- *   1. Move this file to:  netlify/functions/notion-sync.js
- *   2. Replace the export above with this block:
- *
- *      exports.handler = async (event) => {
- *        // Build a minimal req/res shim, or rewrite to return
- *        //   { statusCode, headers, body } directly using the same logic.
- *      };
- *
- * Cloudflare Workers adapter (preferred for sub-50ms cold start):
- *   See README block in the same repo. The fetch() calls work identically;
- *   replace `res.setHeader` / `res.status().json()` with `new Response(...)`.
- * --------------------------------------------------------------- */

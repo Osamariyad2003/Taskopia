@@ -223,7 +223,7 @@ export default function SettingsPage() {
           <h3>Notion Sync</h3>
           <p className="section-desc">
             Pull completed tasks from a Notion database and build landmarks in your city automatically.
-            Set <code>NOTION_TOKEN</code> and <code>NOTION_DATABASE_ID</code> as environment variables.
+            Set <code>NOTION_TOKEN</code> as an environment variable. Syncs completed tasks from all shared databases in your workspace.
           </p>
           <div className="settings-data-actions">
             <button

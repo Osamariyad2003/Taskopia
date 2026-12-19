@@ -359,7 +359,7 @@ function buildCar(_size: Size, rng: () => number, custom?: BuildingCustom): THRE
 }
 
 // ─── Library ───
-function buildLibrary(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+function buildLibrary(size: Size, _rng: () => number, custom?: BuildingCustom): THREE.Group {
   const g = new THREE.Group();
   const s = { small: { w: 2.0, h: 1.6, d: 1.8 }, medium: { w: 2.8, h: 2.4, d: 2.4 }, large: { w: 3.6, h: 3.2, d: 3.0 }, epic: { w: 4.4, h: 4.0, d: 3.6 } }[size];
   const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0xd4c9a8;
@@ -386,12 +386,12 @@ function buildLibrary(size: Size, rng: () => number, custom?: BuildingCustom): T
     pediment.position.y = s.h + 0.65; pediment.rotation.x = 0; pediment.rotation.z = 0;
     pediment.rotation.y = Math.PI / 6; g.add(pediment);
   }
-  if (custom) applyBuildingCustom(g, custom, s.h);
+  if (custom) applyBuildingCustom(g, custom, { footW: s.w, footD: s.d, roofY: s.h, accentColor: new THREE.Color(custom?.accentColor ?? 0x6b5b4f), windowColor: new THREE.Color(custom?.windowColor ?? 0xfff8dc) });
   return g;
 }
 
 // ─── Studio (Design/Art) ───
-function buildStudio(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+function buildStudio(size: Size, _rng: () => number, custom?: BuildingCustom): THREE.Group {
   const g = new THREE.Group();
   const s = { small: { w: 1.6, h: 1.2, d: 1.6 }, medium: { w: 2.2, h: 2.0, d: 2.0 }, large: { w: 3.0, h: 2.8, d: 2.6 }, epic: { w: 3.8, h: 3.6, d: 3.4 } }[size];
   const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0xf0f0f0;
@@ -422,7 +422,7 @@ function buildStudio(size: Size, rng: () => number, custom?: BuildingCustom): TH
     const panel = box(0.04, s.h * 0.2, s.d * 0.2, panelColor, { emissive: panelColor, emissiveI: 0.3 });
     panel.position.set(s.w / 2 + 0.02, s.h * (0.3 + i * 0.25), (i - 1) * s.d * 0.3); g.add(panel);
   }
-  if (custom) applyBuildingCustom(g, custom, s.h);
+  if (custom) applyBuildingCustom(g, custom, { footW: s.w, footD: s.d, roofY: s.h, accentColor: new THREE.Color(custom?.accentColor ?? 0xff69b4), windowColor: new THREE.Color(custom?.windowColor ?? 0x9ad6ee) });
   return g;
 }
 
@@ -458,12 +458,12 @@ function buildSchool(size: Size, rng: () => number, custom?: BuildingCustom): TH
   // door
   const door = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.8 }));
   door.position.set(0, 0.5, s.d / 2 + 0.01); g.add(door);
-  if (custom) applyBuildingCustom(g, custom, s.h);
+  if (custom) applyBuildingCustom(g, custom, { footW: s.w, footD: s.d, roofY: s.h, accentColor: new THREE.Color(custom?.accentColor ?? 0x8b4513), windowColor: new THREE.Color(custom?.windowColor ?? 0xfff8dc) });
   return g;
 }
 
 // ─── Gym / Arena ───
-function buildGym(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+function buildGym(size: Size, _rng: () => number, custom?: BuildingCustom): THREE.Group {
   const g = new THREE.Group();
   const s = { small: { w: 2.0, h: 1.0, d: 1.8 }, medium: { w: 2.8, h: 1.4, d: 2.4 }, large: { w: 3.6, h: 1.8, d: 3.0 }, epic: { w: 4.6, h: 2.4, d: 3.8 } }[size];
   const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0x4a5568;
@@ -490,7 +490,7 @@ function buildGym(size: Size, rng: () => number, custom?: BuildingCustom): THREE
       flag.position.set(sx * s.w * 0.55 + 0.3, s.h + 1.2, s.d / 2 + 0.3); g.add(flag);
     }
   }
-  if (custom) applyBuildingCustom(g, custom, s.h);
+  if (custom) applyBuildingCustom(g, custom, { footW: s.w, footD: s.d, roofY: s.h, accentColor: new THREE.Color(custom?.accentColor ?? 0x48bb78), windowColor: new THREE.Color(custom?.windowColor ?? 0x9ad6ee) });
   return g;
 }
 
@@ -530,7 +530,7 @@ function buildTower(size: Size, rng: () => number, custom?: BuildingCustom): THR
     const orb = sphere(0.15, accentColor, { emissive: (accentColor instanceof THREE.Color ? accentColor : new THREE.Color(accentColor)).getHex(), emissiveI: 1.2 });
     orb.position.y = s.h + s.h * 0.22; g.add(orb);
   }
-  if (custom) applyBuildingCustom(g, custom, s.h);
+  if (custom) applyBuildingCustom(g, custom, { footW: s.w, footD: s.d, roofY: s.h, accentColor: new THREE.Color(custom?.accentColor ?? 0x63b3ed), windowColor: new THREE.Color(custom?.windowColor ?? 0x90cdf4) });
   return g;
 }
 

@@ -58,7 +58,7 @@ export function useNotionSync() {
           size: task.size || "medium",
           notionId: task.id,
           source: "notion",
-          completedAt: task.completedAt,
+          completedAt: new Date(task.completedAt).getTime() || undefined,
         });
       }
 

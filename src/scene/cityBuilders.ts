@@ -358,6 +358,182 @@ function buildCar(_size: Size, rng: () => number, custom?: BuildingCustom): THRE
   return g;
 }
 
+// ─── Library ───
+function buildLibrary(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+  const g = new THREE.Group();
+  const s = { small: { w: 2.0, h: 1.6, d: 1.8 }, medium: { w: 2.8, h: 2.4, d: 2.4 }, large: { w: 3.6, h: 3.2, d: 3.0 }, epic: { w: 4.4, h: 4.0, d: 3.6 } }[size];
+  const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0xd4c9a8;
+  const roofColor = custom?.accentColor ? new THREE.Color(custom.accentColor) : 0x6b5b4f;
+  const body = box(s.w, s.h, s.d, wallColor, { rough: 0.85 }); body.position.y = s.h / 2; g.add(body);
+  // flat classical roof with pediment
+  const roof = box(s.w * 1.08, 0.2, s.d * 1.08, roofColor, { rough: 0.6 }); roof.position.y = s.h + 0.1; g.add(roof);
+  // columns along the front
+  const colCount = size === "small" ? 3 : size === "medium" ? 4 : size === "large" ? 5 : 6;
+  for (let i = 0; i < colCount; i++) {
+    const cx = -s.w / 2 + 0.3 + i * (s.w - 0.6) / (colCount - 1);
+    const col = cyl(0.1, 0.12, s.h * 0.9, 12, 0xf0ead6); col.position.set(cx, s.h * 0.45, s.d / 2 + 0.15); g.add(col);
+  }
+  // large windows
+  const winColor = custom?.windowColor ? new THREE.Color(custom.windowColor) : 0xfff8dc;
+  for (let i = 0; i < colCount - 1; i++) {
+    const wx = -s.w / 2 + 0.3 + (i + 0.5) * (s.w - 0.6) / (colCount - 1);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.4, s.h * 0.5), new THREE.MeshBasicMaterial({ color: winColor, transparent: true, opacity: 0.85 }));
+    win.position.set(wx, s.h * 0.55, s.d / 2 + 0.01); g.add(win);
+  }
+  // triangular pediment for large+
+  if (size === "large" || size === "epic") {
+    const pediment = cone(s.w * 0.55, 0.9, 3, roofColor);
+    pediment.position.y = s.h + 0.65; pediment.rotation.x = 0; pediment.rotation.z = 0;
+    pediment.rotation.y = Math.PI / 6; g.add(pediment);
+  }
+  if (custom) applyBuildingCustom(g, custom, s.h);
+  return g;
+}
+
+// ─── Studio (Design/Art) ───
+function buildStudio(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+  const g = new THREE.Group();
+  const s = { small: { w: 1.6, h: 1.2, d: 1.6 }, medium: { w: 2.2, h: 2.0, d: 2.0 }, large: { w: 3.0, h: 2.8, d: 2.6 }, epic: { w: 3.8, h: 3.6, d: 3.4 } }[size];
+  const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0xf0f0f0;
+  const accentColor = custom?.accentColor ? new THREE.Color(custom.accentColor) : 0xff69b4;
+  // clean modern body
+  const body = box(s.w, s.h, s.d, wallColor, { rough: 0.3, metal: 0.1 }); body.position.y = s.h / 2; g.add(body);
+  // large glass front wall
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.9, s.h * 0.75), new THREE.MeshBasicMaterial({ color: 0x9ad6ee, transparent: true, opacity: 0.7 }));
+  glass.position.set(0, s.h * 0.5, s.d / 2 + 0.01); g.add(glass);
+  // accent stripe
+  const stripe = box(s.w * 1.02, 0.12, s.d * 1.02, accentColor, { metal: 0.3 }); stripe.position.y = s.h * 0.3; g.add(stripe);
+  // rooftop sculpture — varies by size
+  if (size === "small") {
+    const orb = sphere(0.3, accentColor, { metal: 0.4 }); orb.position.y = s.h + 0.3; g.add(orb);
+  } else if (size === "medium") {
+    const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.5 }));
+    prism.position.y = s.h + 0.5; prism.castShadow = true; g.add(prism);
+  } else if (size === "large") {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.12, 16, 32), new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.5 }));
+    ring.position.y = s.h + 0.7; ring.rotation.x = Math.PI / 4; ring.castShadow = true; g.add(ring);
+  } else {
+    const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.5, 0.15, 80, 12), new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.5 }));
+    knot.position.y = s.h + 0.9; knot.castShadow = true; g.add(knot);
+  }
+  // colored panels on side wall
+  for (let i = 0; i < 3; i++) {
+    const panelColor = [0xff69b4, 0x69b4ff, 0xb4ff69][i];
+    const panel = box(0.04, s.h * 0.2, s.d * 0.2, panelColor, { emissive: panelColor, emissiveI: 0.3 });
+    panel.position.set(s.w / 2 + 0.02, s.h * (0.3 + i * 0.25), (i - 1) * s.d * 0.3); g.add(panel);
+  }
+  if (custom) applyBuildingCustom(g, custom, s.h);
+  return g;
+}
+
+// ─── School ───
+function buildSchool(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+  const g = new THREE.Group();
+  const s = { small: { w: 2.2, h: 1.4, d: 1.8 }, medium: { w: 3.0, h: 2.0, d: 2.4 }, large: { w: 3.8, h: 2.8, d: 3.0 }, epic: { w: 4.6, h: 3.6, d: 3.6 } }[size];
+  const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0xc8b896;
+  const roofColor = custom?.accentColor ? new THREE.Color(custom.accentColor) : 0x8b4513;
+  const body = box(s.w, s.h, s.d, wallColor, { rough: 0.8 }); body.position.y = s.h / 2; g.add(body);
+  // pitched roof
+  const roofH = s.h * 0.35;
+  const roof = cone(Math.max(s.w, s.d) * 0.72, roofH, 4, roofColor);
+  roof.position.y = s.h + roofH / 2; roof.rotation.y = Math.PI / 4; g.add(roof);
+  // clock tower in center
+  const towerH = size === "small" ? 0.8 : size === "medium" ? 1.2 : size === "large" ? 1.6 : 2.2;
+  const tw = box(0.6, towerH, 0.6, wallColor, { rough: 0.75 }); tw.position.y = s.h + towerH / 2; g.add(tw);
+  const towerRoof = cone(0.5, 0.6, 4, roofColor); towerRoof.position.y = s.h + towerH + 0.3; towerRoof.rotation.y = Math.PI / 4; g.add(towerRoof);
+  // clock face
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  clock.position.set(0, s.h + towerH * 0.65, 0.31); g.add(clock);
+  // windows grid
+  const winColor = custom?.windowColor ? new THREE.Color(custom.windowColor) : 0xfff8dc;
+  const cols = Math.max(3, Math.floor(s.w / 0.7));
+  const rows = Math.max(1, Math.floor(s.h / 1.0));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (rng() < 0.1) continue;
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), new THREE.MeshBasicMaterial({ color: winColor, transparent: true, opacity: 0.85 }));
+      win.position.set(-s.w / 2 + 0.4 + c * ((s.w - 0.8) / (cols - 1)), 0.5 + r * 0.9, s.d / 2 + 0.01); g.add(win);
+    }
+  }
+  // door
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.8 }));
+  door.position.set(0, 0.5, s.d / 2 + 0.01); g.add(door);
+  if (custom) applyBuildingCustom(g, custom, s.h);
+  return g;
+}
+
+// ─── Gym / Arena ───
+function buildGym(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+  const g = new THREE.Group();
+  const s = { small: { w: 2.0, h: 1.0, d: 1.8 }, medium: { w: 2.8, h: 1.4, d: 2.4 }, large: { w: 3.6, h: 1.8, d: 3.0 }, epic: { w: 4.6, h: 2.4, d: 3.8 } }[size];
+  const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0x4a5568;
+  const accentColor = custom?.accentColor ? new THREE.Color(custom.accentColor) : 0x48bb78;
+  // wide, low building
+  const body = box(s.w, s.h, s.d, wallColor, { rough: 0.6, metal: 0.15 }); body.position.y = s.h / 2; g.add(body);
+  // curved roof (half-cylinder via squished sphere)
+  const roofGeo = new THREE.SphereGeometry(s.w * 0.52, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x718096, roughness: 0.5, metalness: 0.2 });
+  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+  roofMesh.scale.set(1, 0.35, s.d / s.w); roofMesh.position.y = s.h; roofMesh.castShadow = true; g.add(roofMesh);
+  // accent stripe along base
+  const stripe = box(s.w * 1.02, 0.15, s.d * 1.02, accentColor, { metal: 0.3, emissive: (accentColor instanceof THREE.Color ? accentColor : new THREE.Color(accentColor)).getHex(), emissiveI: 0.3 });
+  stripe.position.y = 0.08; g.add(stripe);
+  // entrance
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.3, s.h * 0.65), new THREE.MeshBasicMaterial({ color: 0x9ad6ee, transparent: true, opacity: 0.7 }));
+  door.position.set(0, s.h * 0.35, s.d / 2 + 0.01); g.add(door);
+  // flag poles at corners
+  if (size !== "small") {
+    for (const sx of [-1, 1]) {
+      const pole = cyl(0.04, 0.04, s.h + 1.5, 8, 0xcccccc);
+      pole.position.set(sx * s.w * 0.55, (s.h + 1.5) / 2, s.d / 2 + 0.3); g.add(pole);
+      const flag = box(0.6, 0.35, 0.02, accentColor);
+      flag.position.set(sx * s.w * 0.55 + 0.3, s.h + 1.2, s.d / 2 + 0.3); g.add(flag);
+    }
+  }
+  if (custom) applyBuildingCustom(g, custom, s.h);
+  return g;
+}
+
+// ─── Tower (Founder/Finance tall building) ───
+function buildTower(size: Size, rng: () => number, custom?: BuildingCustom): THREE.Group {
+  const g = new THREE.Group();
+  const s = { small: { w: 1.4, h: 2.0, d: 1.4 }, medium: { w: 1.8, h: 4.0, d: 1.8 }, large: { w: 2.2, h: 7.0, d: 2.2 }, epic: { w: 2.8, h: 11.0, d: 2.8 } }[size];
+  const wallColor = custom?.primaryColor ? new THREE.Color(custom.primaryColor) : 0x2d3748;
+  const accentColor = custom?.accentColor ? new THREE.Color(custom.accentColor) : 0x63b3ed;
+  const winColor = custom?.windowColor ? new THREE.Color(custom.windowColor) : 0x90cdf4;
+  // sleek tapered body
+  const bodyGeo = new THREE.CylinderGeometry(s.w * 0.4, s.w * 0.5, s.h, 6);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.2, metalness: 0.6 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat); body.position.y = s.h / 2; body.castShadow = true; body.receiveShadow = true; g.add(body);
+  // floor bands
+  const floors = Math.max(2, Math.floor(s.h / 0.8));
+  for (let i = 1; i < floors; i++) {
+    const band = cyl(s.w * 0.42, s.w * 0.42, 0.06, 6, accentColor, { metal: 0.4 });
+    band.position.y = (i / floors) * s.h; g.add(band);
+  }
+  // window strips
+  for (let f = 0; f < 6; f++) {
+    const angle = (f / 6) * Math.PI * 2;
+    for (let i = 0; i < floors - 1; i++) {
+      if (rng() < 0.15) continue;
+      const wy = (i + 0.5) / floors * s.h;
+      const radius = s.w * 0.41 + 0.01;
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.35), new THREE.MeshBasicMaterial({ color: winColor, transparent: true, opacity: 0.8 }));
+      win.position.set(Math.cos(angle) * radius, wy, Math.sin(angle) * radius);
+      win.rotation.y = -angle + Math.PI / 2; g.add(win);
+    }
+  }
+  // spire on top
+  const spire = cyl(0.03, s.w * 0.15, s.h * 0.2, 6, accentColor, { metal: 0.5 });
+  spire.position.y = s.h + s.h * 0.1; g.add(spire);
+  if (size === "large" || size === "epic") {
+    const orb = sphere(0.15, accentColor, { emissive: (accentColor instanceof THREE.Color ? accentColor : new THREE.Color(accentColor)).getHex(), emissiveI: 1.2 });
+    orb.position.y = s.h + s.h * 0.22; g.add(orb);
+  }
+  if (custom) applyBuildingCustom(g, custom, s.h);
+  return g;
+}
+
 export const CATEGORY_INFO: Record<BuildCategory, { label: string; icon: string; desc: string }> = {
   office:     { label: "Office",     icon: "🏢", desc: "Workspace building" },
   house:      { label: "House",      icon: "🏠", desc: "Residential home" },
@@ -366,6 +542,11 @@ export const CATEGORY_INFO: Record<BuildCategory, { label: string; icon: string;
   park:       { label: "Park",       icon: "🌳", desc: "Green space with trees & benches" },
   tree:       { label: "Tree",       icon: "🌲", desc: "Decorative tree" },
   car:        { label: "Car",        icon: "🚗", desc: "Parked vehicle" },
+  library:    { label: "Library",    icon: "📚", desc: "Classical library with columns" },
+  studio:     { label: "Studio",     icon: "🎨", desc: "Modern design studio" },
+  school:     { label: "School",     icon: "🏫", desc: "School with clock tower" },
+  gym:        { label: "Gym",        icon: "🏋️", desc: "Sports facility & arena" },
+  tower:      { label: "Tower",      icon: "🗼", desc: "Sleek skyscraper tower" },
 };
 
 export function buildCategoryMesh(category: BuildCategory, size: Size, seed: number, custom?: BuildingCustom): THREE.Group {
@@ -377,6 +558,11 @@ export function buildCategoryMesh(category: BuildCategory, size: Size, seed: num
     case "park": return buildPark(size, rng, custom);
     case "tree": return buildTree(size, rng, custom);
     case "car": return buildCar(size, rng, custom);
+    case "library": return buildLibrary(size, rng, custom);
+    case "studio": return buildStudio(size, rng, custom);
+    case "school": return buildSchool(size, rng, custom);
+    case "gym": return buildGym(size, rng, custom);
+    case "tower": return buildTower(size, rng, custom);
     default: return new THREE.Group();
   }
 }

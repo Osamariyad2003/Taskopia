@@ -1,5 +1,5 @@
 export type Size = "small" | "medium" | "large" | "epic";
-export type BuildCategory = "office" | "house" | "cafe" | "restaurant" | "park" | "tree" | "car";
+export type BuildCategory = "office" | "house" | "cafe" | "restaurant" | "park" | "tree" | "car" | "library" | "studio" | "school" | "gym" | "tower";
 export type RoofStyle = "auto" | "flat" | "gable" | "dome" | "spire";
 export type RooftopFeature = "none" | "antenna" | "garden" | "helipad" | "chimney" | "sign";
 export type TodoStatus = "todo" | "in_progress" | "done";

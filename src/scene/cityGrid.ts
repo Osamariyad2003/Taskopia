@@ -20,7 +20,7 @@ export interface BlockCoord {
 }
 
 export interface CitySection {
-  id: "downtown" | "residential" | "bistro" | "greenbelt" | "transit";
+  id: "downtown" | "residential" | "bistro" | "greenbelt" | "transit" | "campus" | "artdistrict" | "sportscomplex";
   label: string;
   subtitle: string;
   categories: BuildCategory[];
@@ -34,7 +34,7 @@ export const CITY_SECTIONS: CitySection[] = [
     id: "downtown",
     label: "Downtown Core",
     subtitle: "Offices & Headquarters",
-    categories: ["office"],
+    categories: ["office", "tower"],
     groundTint: 0x24364a,
     accentHex: 0x56b3ff,
     blocks: [
@@ -110,6 +110,48 @@ export const CITY_SECTIONS: CitySection[] = [
       { bx: -2, bz: -2 },
       { bx: -3, bz: -1 },
       { bx: -3, bz: -2 },
+    ],
+  },
+  {
+    id: "campus",
+    label: "Campus Town",
+    subtitle: "Schools & Libraries",
+    categories: ["school", "library"],
+    groundTint: 0x3a3652,
+    accentHex: 0xc4a0ff,
+    blocks: [
+      { bx: 2, bz: -1 },
+      { bx: 3, bz: -1 },
+      { bx: 2, bz: -2 },
+      { bx: 3, bz: -2 },
+    ],
+  },
+  {
+    id: "artdistrict",
+    label: "Art District",
+    subtitle: "Studios & Galleries",
+    categories: ["studio"],
+    groundTint: 0x4a2d4a,
+    accentHex: 0xff8fd4,
+    blocks: [
+      { bx: -2, bz: 2 },
+      { bx: -3, bz: 2 },
+      { bx: -2, bz: 3 },
+      { bx: -3, bz: 3 },
+    ],
+  },
+  {
+    id: "sportscomplex",
+    label: "Sports Complex",
+    subtitle: "Gyms & Arenas",
+    categories: ["gym"],
+    groundTint: 0x2d4a3a,
+    accentHex: 0x7aff9a,
+    blocks: [
+      { bx: 2, bz: 2 },
+      { bx: 3, bz: 2 },
+      { bx: 2, bz: 3 },
+      { bx: 3, bz: 3 },
     ],
   },
 ];

@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { useNotionOAuth } from "./useNotionOAuth";
-import type { Size } from "../types";
+import type { Size, BuildCategory } from "../types";
 
 interface NotionTask {
   id: string;
@@ -16,6 +16,20 @@ interface SyncResult {
   ok: boolean;
   count: number;
   tasks: NotionTask[];
+}
+
+const THEME_CATEGORY_MAP: Record<string, BuildCategory> = {
+  developer: "office",
+  writer: "library",
+  designer: "studio",
+  student: "school",
+  founder: "tower",
+  athlete: "gym",
+};
+
+function mapThemeToCategory(theme: string | null): BuildCategory | undefined {
+  if (!theme) return undefined;
+  return THEME_CATEGORY_MAP[theme] || undefined;
 }
 
 export function useNotionSync() {
@@ -61,6 +75,7 @@ export function useNotionSync() {
           type: "BUILD_TASK",
           text: task.title,
           size: task.size || "medium",
+          category: mapThemeToCategory(task.theme),
           notionId: task.id,
           source: "notion",
           completedAt: new Date(task.completedAt).getTime() || undefined,

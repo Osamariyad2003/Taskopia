@@ -15,6 +15,10 @@ Taskopia is a local-first 3D productivity app built with React, TypeScript, Vite
 - **Notion-Style Tasks (`/tasks`)**: Board and Table views plus a Side-Peek Task Page with inline-editable title, status, priority, district, size, due date, tags, checklist subtasks, and notes.
 - **Deep Focus (`/focus`) & Analytics (`/analytics`)**: Countdown focus timer that builds landmarks on completion, plus level, season, CO₂, and activity breakdowns.
 
+## Live Demo
+
+**[taskopia-olive.vercel.app](https://taskopia-olive.vercel.app)**
+
 ## Getting Started
 
 ```bash

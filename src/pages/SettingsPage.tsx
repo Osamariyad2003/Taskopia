@@ -4,6 +4,7 @@ import { useToast } from "../ToastContext";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { defaultState, getWorkspace } from "../utils";
 import { useNotionSync } from "../hooks/useNotionSync";
+import { useNotionOAuth } from "../hooks/useNotionOAuth";
 import ConfirmDialog from "../components/ConfirmDialog";
 import CreateCityModal from "../components/CreateCityModal";
 
@@ -15,7 +16,8 @@ export default function SettingsPage() {
   const [deletingCityId, setDeletingCityId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
-  const { sync, syncing, lastError, lastSyncAt } = useNotionSync();
+  const { sync, syncing, lastError, lastSyncAt, isConnected } = useNotionSync();
+  const { connection, connect, disconnect } = useNotionOAuth();
 
   function handleExport() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -222,36 +224,81 @@ export default function SettingsPage() {
         <section className="settings-section glass">
           <h3>Notion Sync</h3>
           <p className="section-desc">
-            Pull completed tasks from a Notion database and build landmarks in your city automatically.
-            Set <code>NOTION_TOKEN</code> as an environment variable. Syncs completed tasks from all shared databases in your workspace.
+            Connect your Notion workspace to automatically sync completed tasks as 3D buildings in your city.
           </p>
-          <div className="settings-data-actions">
-            <button
-              className="build-btn"
-              onClick={sync}
-              disabled={syncing}
-              style={{ minWidth: 160 }}
-            >
-              {syncing ? (
-                <>
-                  <span className="sync-spinner" /> Syncing…
-                </>
-              ) : (
-                <>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
-                  </svg>
-                  Sync from Notion
-                </>
+
+          {isConnected && connection ? (
+            <>
+              <div className="notion-connection-card">
+                <div className="notion-connection-info">
+                  {connection.workspace_icon && (
+                    <img
+                      src={connection.workspace_icon}
+                      alt=""
+                      className="notion-ws-icon"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                    />
+                  )}
+                  <div>
+                    <strong>{connection.workspace_name || "Notion Workspace"}</strong>
+                    <span className="notion-connected-label">Connected</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ghost danger"
+                  style={{ height: 32, padding: "0 12px", fontSize: 12 }}
+                  onClick={disconnect}
+                >
+                  Disconnect
+                </button>
+              </div>
+
+              <div className="settings-data-actions" style={{ marginTop: 12 }}>
+                <button
+                  className="build-btn"
+                  onClick={sync}
+                  disabled={syncing}
+                  style={{ minWidth: 160 }}
+                >
+                  {syncing ? (
+                    <>
+                      <span className="sync-spinner" /> Syncing…
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
+                      </svg>
+                      Sync from Notion
+                    </>
+                  )}
+                </button>
+              </div>
+              {lastSyncAt && (
+                <p className="section-desc" style={{ marginTop: 8, fontSize: 12 }}>
+                  Last synced: {new Date(lastSyncAt).toLocaleString()} · {state.syncedNotionIds.length} tasks synced total
+                </p>
               )}
-            </button>
-          </div>
-          {lastSyncAt && (
-            <p className="section-desc" style={{ marginTop: 8, fontSize: 12 }}>
-              Last synced: {new Date(lastSyncAt).toLocaleString()} · {state.syncedNotionIds.length} tasks synced total
-            </p>
+            </>
+          ) : (
+            <div className="settings-data-actions">
+              <button
+                className="build-btn"
+                onClick={connect}
+                style={{ minWidth: 200 }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                  <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+                  <polyline points="10 17 15 12 10 7" />
+                  <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+                Connect to Notion
+              </button>
+            </div>
           )}
+
           {lastError && (
             <p className="section-desc" style={{ marginTop: 8, fontSize: 12, color: "var(--err, #e74c3c)" }}>
               Error: {lastError}

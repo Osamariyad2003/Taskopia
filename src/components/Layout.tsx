@@ -18,7 +18,7 @@ export default function Layout() {
   const buildTask = useBuildTask();
   const toast = useToast();
   const navigate = useNavigate();
-  const { sync: notionSync, syncing: notionSyncing } = useNotionSync();
+  const { sync: notionSync, syncing: notionSyncing, isConnected: notionConnected } = useNotionSync();
 
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
@@ -437,16 +437,25 @@ export default function Layout() {
           <button
             type="button"
             className={`ns-item${notionSyncing ? " syncing" : ""}`}
-            onClick={() => { setMobileOpen(false); notionSync(); }}
+            onClick={() => {
+              setMobileOpen(false);
+              if (notionConnected) notionSync();
+              else navigate("/settings");
+            }}
             disabled={notionSyncing}
-            title="Sync from Notion"
+            title={notionConnected ? "Sync from Notion" : "Connect to Notion"}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={notionSyncing ? "sync-spinner" : ""}>
               <polyline points="23 4 23 10 17 10" />
               <polyline points="1 20 1 14 7 14" />
               <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
             </svg>
-            {!effectiveCollapsed && <span>{notionSyncing ? "Syncing..." : "Sync Notion"}</span>}
+            {!effectiveCollapsed && (
+              <span>
+                {notionSyncing ? "Syncing..." : notionConnected ? "Sync Notion" : "Connect Notion"}
+              </span>
+            )}
+            {!effectiveCollapsed && notionConnected && <span className="ns-pill-dot on" />}
           </button>
 
           <NavLink to="/settings" className={({ isActive }) => `ns-item${isActive ? " active" : ""}`} onClick={() => setMobileOpen(false)} title="Settings">

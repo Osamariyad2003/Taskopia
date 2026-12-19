@@ -1006,6 +1006,21 @@ p { margin: 0; line-height: 1.55; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+.notion-connection-card {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-radius: 8px;
+  background: var(--bg-2); border: 1px solid var(--border);
+}
+.notion-connection-info {
+  display: flex; align-items: center; gap: 10px;
+}
+.notion-connection-info div { display: flex; flex-direction: column; gap: 2px; }
+.notion-connection-info strong { font-size: 14px; color: var(--ink); }
+.notion-ws-icon { width: 28px; height: 28px; border-radius: 6px; }
+.notion-connected-label {
+  font-size: 11px; color: var(--accent, #7ee0b1); font-weight: 600; letter-spacing: 0.03em;
+}
+
 .about-info { display: flex; flex-direction: column; gap: 8px; }
 .about-info p { font-size: 14px; color: var(--ink-dim); }
 .about-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--ink-mute); }

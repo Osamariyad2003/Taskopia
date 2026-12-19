@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
+import { useNotionOAuth } from "./useNotionOAuth";
 import type { Size } from "../types";
 
 interface NotionTask {
@@ -20,6 +21,7 @@ interface SyncResult {
 export function useNotionSync() {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const { token, isConnected } = useNotionOAuth();
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -29,7 +31,10 @@ export function useNotionSync() {
     setLastError(null);
 
     try {
-      const resp = await fetch("/api/notion-sync");
+      const headers: Record<string, string> = {};
+      if (token) headers["X-Notion-Token"] = token;
+
+      const resp = await fetch("/api/notion-sync", { headers });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
         throw new Error(err.error || err.message || `Sync failed (${resp.status})`);
@@ -75,5 +80,5 @@ export function useNotionSync() {
     }
   }, [syncing, state.syncedNotionIds, dispatch, toast]);
 
-  return { sync, syncing, lastError, lastSyncAt: state.lastSyncAt };
+  return { sync, syncing, lastError, lastSyncAt: state.lastSyncAt, isConnected };
 }

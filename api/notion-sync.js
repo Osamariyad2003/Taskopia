@@ -18,7 +18,7 @@ export default async function handler(req, res) {
 
   res.setHeader("Access-Control-Allow-Origin", ORIGIN);
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Notion-Token");
   res.setHeader("Vary", "Origin");
 
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -26,9 +26,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const token = process.env.NOTION_TOKEN;
+  // Accept user's OAuth token from header, fall back to server env var
+  const authHeader = req.headers["x-notion-token"];
+  const token = authHeader || process.env.NOTION_TOKEN;
   if (!token) {
-    return res.status(500).json({ error: "Server not configured. Missing NOTION_TOKEN." });
+    return res.status(401).json({ error: "Not connected to Notion. Please connect your account in Settings." });
   }
 
   const STATUS_DONE = process.env.NOTION_STATUS_DONE || "Done";

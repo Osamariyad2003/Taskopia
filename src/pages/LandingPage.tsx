@@ -38,14 +38,30 @@ export default function LandingPage() {
         <nav className="lp-nav" aria-label="Primary">
           <div className="lp-brand">
             <div className="lp-logo" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <path
-                  d="M5 24h22M9 23V11h5v12M16 23V7h5v16M23 23V14h4v9"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+              <svg viewBox="0 0 48 48" fill="none">
+                <rect x="16" y="8" width="16" height="36" rx="2" fill="#10B981"/>
+                <rect x="19" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="25" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="19" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="25" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="19" y="26" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="25" y="26" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+                <rect x="21" y="35" width="6" height="9" rx="1" fill="#065F46"/>
+                <rect x="4" y="22" width="12" height="22" rx="2" fill="#059669"/>
+                <rect x="6" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="10.5" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="6" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="10.5" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="32" y="16" width="12" height="28" rx="2" fill="#059669"/>
+                <rect x="34" y="19" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="38.5" y="19" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="34" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="38.5" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="34" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="38.5" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+                <rect x="23" y="2" width="2" height="6" rx="1" fill="#10B981"/>
+                <circle cx="24" cy="2" r="1.5" fill="#34D399"/>
+                <rect x="0" y="44" width="48" height="4" rx="2" fill="#065F46"/>
               </svg>
             </div>
             <span>Taskopia</span>

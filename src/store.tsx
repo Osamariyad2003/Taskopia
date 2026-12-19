@@ -36,7 +36,8 @@ type Action =
   | { type: "SET_SETTING"; key: keyof AppState["settings"]; value: boolean }
   | { type: "RESET" }
   | { type: "IMPORT"; state: AppState }
-  | { type: "ADD_FOCUS_SESSION"; duration: number; size: Size; health: number };
+  | { type: "ADD_FOCUS_SESSION"; duration: number; size: Size; health: number }
+  | { type: "MARK_NOTION_SYNCED"; ids: string[] };
 
 function createCityProfile(workspaceId: string, name?: string, existingCount = 0): CityProfile {
   const ws = getWorkspace(workspaceId);
@@ -424,6 +425,14 @@ function reducer(state: AppState, action: Action): AppState {
 
     case "IMPORT":
       return hydrateMultiCity(action.state);
+
+    case "MARK_NOTION_SYNCED": {
+      return {
+        ...state,
+        syncedNotionIds: [...new Set([...state.syncedNotionIds, ...action.ids])],
+        lastSyncAt: Date.now(),
+      };
+    }
 
     case "ADD_FOCUS_SESSION": {
       const sessions = [

@@ -992,6 +992,19 @@ p { margin: 0; line-height: 1.55; }
 
 .settings-data-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .settings-data-actions .ghost { display: flex; align-items: center; gap: 8px; }
+.settings-data-actions .build-btn { display: flex; align-items: center; gap: 8px; }
+.settings-section code { background: var(--glass); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+.sync-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .about-info { display: flex; flex-direction: column; gap: 8px; }
 .about-info p { font-size: 14px; color: var(--ink-dim); }

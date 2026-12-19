@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { defaultState, getWorkspace } from "../utils";
+import { useNotionSync } from "../hooks/useNotionSync";
 import ConfirmDialog from "../components/ConfirmDialog";
 import CreateCityModal from "../components/CreateCityModal";
 
@@ -14,6 +15,7 @@ export default function SettingsPage() {
   const [deletingCityId, setDeletingCityId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
+  const { sync, syncing, lastError, lastSyncAt } = useNotionSync();
 
   function handleExport() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -215,6 +217,46 @@ export default function SettingsPage() {
               />
             </label>
           </div>
+        </section>
+
+        <section className="settings-section glass">
+          <h3>Notion Sync</h3>
+          <p className="section-desc">
+            Pull completed tasks from a Notion database and build landmarks in your city automatically.
+            Set <code>NOTION_TOKEN</code> and <code>NOTION_DATABASE_ID</code> as environment variables.
+          </p>
+          <div className="settings-data-actions">
+            <button
+              className="build-btn"
+              onClick={sync}
+              disabled={syncing}
+              style={{ minWidth: 160 }}
+            >
+              {syncing ? (
+                <>
+                  <span className="sync-spinner" /> Syncing…
+                </>
+              ) : (
+                <>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
+                  </svg>
+                  Sync from Notion
+                </>
+              )}
+            </button>
+          </div>
+          {lastSyncAt && (
+            <p className="section-desc" style={{ marginTop: 8, fontSize: 12 }}>
+              Last synced: {new Date(lastSyncAt).toLocaleString()} · {state.syncedNotionIds.length} tasks synced total
+            </p>
+          )}
+          {lastError && (
+            <p className="section-desc" style={{ marginTop: 8, fontSize: 12, color: "var(--err, #e74c3c)" }}>
+              Error: {lastError}
+            </p>
+          )}
         </section>
 
         <section className="settings-section glass">

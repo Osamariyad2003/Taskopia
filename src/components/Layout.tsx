@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useStore, useBuildTask } from "../store";
 import { useToast } from "../ToastContext";
+import { useNotionSync } from "../hooks/useNotionSync";
 import { getWorkspace, getLevel, getActiveCity } from "../utils";
 import { WORKSPACES, WORKSPACE_SECTIONS, CATEGORIES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
@@ -17,6 +18,7 @@ export default function Layout() {
   const buildTask = useBuildTask();
   const toast = useToast();
   const navigate = useNavigate();
+  const { sync: notionSync, syncing: notionSyncing } = useNotionSync();
 
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
@@ -430,6 +432,21 @@ export default function Layout() {
                 <span className={`ns-pill-dot${state.settings.night ? " on" : ""}`} />
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            className={`ns-item${notionSyncing ? " syncing" : ""}`}
+            onClick={() => { setMobileOpen(false); notionSync(); }}
+            disabled={notionSyncing}
+            title="Sync from Notion"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={notionSyncing ? "sync-spinner" : ""}>
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+            </svg>
+            {!effectiveCollapsed && <span>{notionSyncing ? "Syncing..." : "Sync Notion"}</span>}
           </button>
 
           <NavLink to="/settings" className={({ isActive }) => `ns-item${isActive ? " active" : ""}`} onClick={() => setMobileOpen(false)} title="Settings">

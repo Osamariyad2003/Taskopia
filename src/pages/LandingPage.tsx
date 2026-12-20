@@ -154,6 +154,29 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Stats strip */}
+        <section className="lp-stats-strip">
+          <div className="lp-stat">
+            <strong>12</strong>
+            <span>City Themes</span>
+          </div>
+          <div className="lp-stat-divider" />
+          <div className="lp-stat">
+            <strong>5</strong>
+            <span>Districts</span>
+          </div>
+          <div className="lp-stat-divider" />
+          <div className="lp-stat">
+            <strong>100%</strong>
+            <span>Private</span>
+          </div>
+          <div className="lp-stat-divider" />
+          <div className="lp-stat">
+            <strong>Free</strong>
+            <span>Forever</span>
+          </div>
+        </section>
+
         {/* How it works */}
         <section id="how" className="lp-section">
           <div className="lp-section-head">
@@ -162,20 +185,87 @@ export default function LandingPage() {
           </div>
           <div className="lp-steps">
             <article className="lp-step glass">
+              <div className="lp-step-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" />
+                </svg>
+              </div>
               <span className="lp-step-num">1</span>
               <h3>Add a task</h3>
               <p>Type what you want to get done in plain words — keep it simple and focused.</p>
             </article>
             <article className="lp-step glass">
+              <div className="lp-step-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </div>
               <span className="lp-step-num">2</span>
               <h3>Check it off</h3>
               <p>Complete a to-do from your queue or finish a Deep Focus timer session.</p>
             </article>
             <article className="lp-step glass">
+              <div className="lp-step-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+                </svg>
+              </div>
               <span className="lp-step-num">3</span>
               <h3>Watch your city grow</h3>
               <p>Each task builds into its themed district — Downtown, Residential, Bistro, Greenbelt, or Transit.</p>
             </article>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section className="lp-section">
+          <div className="lp-section-head">
+            <span className="lp-eyebrow">Features</span>
+            <h2>Everything you need to stay productive.</h2>
+          </div>
+          <div className="lp-features-grid">
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <h3>Deep Focus Timer</h3>
+              <p>Pomodoro-style sessions with ambient sounds to keep you in flow state.</p>
+            </div>
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon accent">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              </div>
+              <h3>3D Procedural City</h3>
+              <p>Every building is unique — shaped by your task size, category, and workspace theme.</p>
+            </div>
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <h3>Notion Sync</h3>
+              <p>Connect your Notion workspace and sync tasks bi-directionally.</p>
+            </div>
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon accent">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <h3>Local-first Privacy</h3>
+              <p>All data stays in your browser. No tracking, no cloud dependency.</p>
+            </div>
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <h3>Drive Your City</h3>
+              <p>Hop in a sports car and cruise through the city you built, with drift physics and engine sounds.</p>
+            </div>
+            <div className="lp-feature glass">
+              <div className="lp-feature-icon accent">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <h3>Analytics Dashboard</h3>
+              <p>Track streaks, completion rates, and category breakdowns to stay motivated.</p>
+            </div>
           </div>
         </section>
 
@@ -261,8 +351,24 @@ export default function LandingPage() {
       </main>
 
       <footer className="lp-footer">
-        <span>Taskopia — Your productivity builds a living city.</span>
-        <span>Local-first · Saved in browser</span>
+        <div className="lp-footer-brand">
+          <div className="lp-logo" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <rect x="16" y="8" width="16" height="36" rx="2" fill="#10B981"/>
+              <rect x="19" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+              <rect x="25" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+              <rect x="4" y="22" width="12" height="22" rx="2" fill="#059669"/>
+              <rect x="32" y="16" width="12" height="28" rx="2" fill="#059669"/>
+              <rect x="0" y="44" width="48" height="4" rx="2" fill="#065F46"/>
+            </svg>
+          </div>
+          <span>Taskopia</span>
+        </div>
+        <p>Your productivity builds a living city. Local-first, private, and free forever.</p>
+        <div className="lp-footer-links">
+          <a href="#how" onClick={(e) => scrollToSection(e, "how")}>How it works</a>
+          <a href="#styles" onClick={(e) => scrollToSection(e, "styles")}>City styles</a>
+        </div>
       </footer>
     </div>
   );

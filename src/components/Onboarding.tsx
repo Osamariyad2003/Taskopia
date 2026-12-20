@@ -1,80 +1,351 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useStore } from "../store";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
+
+function useAnimatedCount(target: number, duration = 600) {
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    let start = 0;
+    const t0 = performance.now();
+    function tick(now: number) {
+      const p = Math.min((now - t0) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(Math.round(eased * target));
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    return () => { start = -1; };
+  }, [target, duration]);
+  return val;
+}
+
+function Confetti({ active }: { active: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!active) return;
+    const cvs = canvasRef.current;
+    if (!cvs) return;
+    const ctx = cvs.getContext("2d")!;
+    cvs.width = cvs.offsetWidth * 2;
+    cvs.height = cvs.offsetHeight * 2;
+    ctx.scale(2, 2);
+    const W = cvs.offsetWidth, H = cvs.offsetHeight;
+    const colors = ["#10B981", "#34D399", "#6EE7B7", "#FBBF24", "#F472B6", "#818CF8", "#38BDF8"];
+    const particles = Array.from({ length: 60 }, () => ({
+      x: W / 2 + (Math.random() - 0.5) * 100,
+      y: H / 2,
+      vx: (Math.random() - 0.5) * 12,
+      vy: -Math.random() * 14 - 4,
+      size: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * 360,
+      rotSpeed: (Math.random() - 0.5) * 15,
+      life: 1,
+    }));
+    let raf: number;
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      let alive = false;
+      for (const p of particles) {
+        if (p.life <= 0) continue;
+        alive = true;
+        p.x += p.vx;
+        p.vy += 0.4;
+        p.y += p.vy;
+        p.rotation += p.rotSpeed;
+        p.life -= 0.012;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      }
+      if (alive) raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+  return <canvas ref={canvasRef} className="ob-confetti" />;
+}
+
+function WelcomeDemo() {
+  const [buildings, setBuildings] = useState<number[]>([]);
+  useEffect(() => {
+    const heights = [60, 85, 45, 100, 70, 55, 90, 50];
+    let i = 0;
+    const id = setInterval(() => {
+      if (i < heights.length) {
+        setBuildings((b) => [...b, heights[i]]);
+        i++;
+      } else {
+        clearInterval(id);
+      }
+    }, 300);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="ob-demo ob-demo-city">
+      <div className="ob-demo-skyline">
+        {buildings.map((h, i) => (
+          <div
+            key={i}
+            className="ob-demo-building"
+            style={{
+              height: `${h}%`,
+              animationDelay: `${i * 0.08}s`,
+              background: `hsl(${153 + i * 8}, ${60 + i * 3}%, ${35 + i * 4}%)`,
+            }}
+          >
+            <div className="ob-demo-windows">
+              {Array.from({ length: Math.floor(h / 25) }, (_, j) => (
+                <span key={j} className="ob-demo-win" style={{ animationDelay: `${(i * 0.08 + j * 0.15 + 0.5)}s` }} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="ob-demo-ground" />
+      <div className="ob-demo-stars">
+        {Array.from({ length: 12 }, (_, i) => (
+          <span
+            key={i}
+            className="ob-demo-star"
+            style={{
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 40}%`,
+              animationDelay: `${Math.random() * 3}s`,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TaskDemo() {
+  const [tasks, setTasks] = useState([
+    { text: "Design homepage", done: false },
+    { text: "Write API docs", done: false },
+    { text: "Fix login bug", done: false },
+  ]);
+  const [buildingCount, setBuildingCount] = useState(0);
+  const [sparkle, setSparkle] = useState(-1);
+
+  const toggleTask = (i: number) => {
+    setTasks((prev) =>
+      prev.map((t, idx) =>
+        idx === i ? { ...t, done: !t.done } : t
+      )
+    );
+    if (!tasks[i].done) {
+      setBuildingCount((c) => c + 1);
+      setSparkle(i);
+      setTimeout(() => setSparkle(-1), 600);
+    } else {
+      setBuildingCount((c) => Math.max(0, c - 1));
+    }
+  };
+
+  return (
+    <div className="ob-demo ob-demo-tasks">
+      <div className="ob-demo-task-list">
+        {tasks.map((t, i) => (
+          <button
+            key={i}
+            className={`ob-demo-task${t.done ? " done" : ""}${sparkle === i ? " sparkle" : ""}`}
+            onClick={() => toggleTask(i)}
+            type="button"
+          >
+            <span className="ob-demo-check">
+              {t.done && (
+                <svg viewBox="0 0 16 16" fill="none">
+                  <path d="M3 8l3.5 3.5L13 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </span>
+            <span className={t.done ? "ob-demo-task-text-done" : ""}>{t.text}</span>
+          </button>
+        ))}
+      </div>
+      <div className="ob-demo-mini-city">
+        {Array.from({ length: buildingCount }, (_, i) => (
+          <div key={i} className="ob-demo-mini-bld" style={{ height: `${50 + i * 20}%` }} />
+        ))}
+        {buildingCount === 0 && <span className="ob-demo-hint">← Try checking a task!</span>}
+      </div>
+    </div>
+  );
+}
+
+function CityDemo() {
+  const [carPos, setCarPos] = useState(0);
+  const rafRef = useRef<number>();
+
+  useEffect(() => {
+    let pos = 0;
+    function tick() {
+      pos = (pos + 0.5) % 110;
+      setCarPos(pos);
+      rafRef.current = requestAnimationFrame(tick);
+    }
+    rafRef.current = requestAnimationFrame(tick);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  }, []);
+
+  return (
+    <div className="ob-demo ob-demo-explore">
+      <div className="ob-demo-iso-city">
+        {[65, 90, 50, 80, 55, 100, 70].map((h, i) => (
+          <div
+            key={i}
+            className="ob-demo-iso-bld"
+            style={{
+              height: `${h}%`,
+              background: `hsl(${150 + i * 12}, 55%, ${30 + i * 5}%)`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="ob-demo-road">
+        <div
+          className="ob-demo-car"
+          style={{ left: `${carPos}%` }}
+        >
+          <svg viewBox="0 0 32 16" fill="none" width="32" height="16">
+            <rect x="2" y="4" width="28" height="10" rx="3" fill="#10B981" />
+            <path d="M8 4l3-4h10l3 4" fill="#059669" />
+            <circle cx="8" cy="14" r="2.5" fill="#065F46" />
+            <circle cx="24" cy="14" r="2.5" fill="#065F46" />
+            <rect x="10" y="1" width="5" height="3" rx="0.5" fill="#D1FAE5" opacity="0.7" />
+            <rect x="17" y="1" width="5" height="3" rx="0.5" fill="#D1FAE5" opacity="0.7" />
+          </svg>
+        </div>
+      </div>
+      <span className="ob-demo-label">Your city comes alive</span>
+    </div>
+  );
+}
+
+function FocusDemo() {
+  const [progress, setProgress] = useState(0);
+  const [running, setRunning] = useState(false);
+  const intervalRef = useRef<number>();
+
+  const toggle = () => {
+    if (running) {
+      clearInterval(intervalRef.current);
+      setRunning(false);
+    } else {
+      setRunning(true);
+      intervalRef.current = window.setInterval(() => {
+        setProgress((p) => {
+          if (p >= 100) {
+            clearInterval(intervalRef.current);
+            return 100;
+          }
+          return p + 2;
+        });
+      }, 60);
+    }
+  };
+
+  useEffect(() => () => clearInterval(intervalRef.current), []);
+
+  const circumference = 2 * Math.PI * 45;
+  const offset = circumference - (progress / 100) * circumference;
+
+  return (
+    <div className="ob-demo ob-demo-focus">
+      <button type="button" className="ob-demo-timer" onClick={toggle}>
+        <svg viewBox="0 0 100 100" className="ob-demo-ring">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" strokeWidth="6" />
+          <circle
+            cx="50" cy="50" r="45" fill="none"
+            stroke="var(--accent)" strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            style={{ transition: "stroke-dashoffset 0.1s linear", transform: "rotate(-90deg)", transformOrigin: "center" }}
+          />
+        </svg>
+        <span className="ob-demo-timer-text">
+          {progress >= 100 ? "Done!" : running ? `${progress}%` : "Tap to start"}
+        </span>
+        {progress >= 100 && <span className="ob-demo-timer-emoji">🏙️</span>}
+      </button>
+      {!running && progress === 0 && (
+        <span className="ob-demo-hint">Try the focus timer!</span>
+      )}
+      {progress >= 100 && (
+        <span className="ob-demo-reward">+1 Building earned!</span>
+      )}
+    </div>
+  );
+}
 
 const STEPS = [
   {
     title: "Welcome to Taskopia",
     subtitle: "Your tasks build a living 3D city",
     desc: "Every task you complete becomes a unique 3D building in your personal city. The more productive you are, the bigger your city grows.",
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="ob-hero-icon">
-        <rect x="16" y="8" width="16" height="36" rx="2" fill="#10B981"/>
-        <rect x="19" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
-        <rect x="25" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
-        <rect x="19" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
-        <rect x="25" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
-        <rect x="4" y="22" width="12" height="22" rx="2" fill="#059669"/>
-        <rect x="32" y="16" width="12" height="28" rx="2" fill="#059669"/>
-        <rect x="0" y="44" width="48" height="4" rx="2" fill="#065F46"/>
-      </svg>
-    ),
+    demo: <WelcomeDemo />,
   },
   {
     title: "Add & Complete Tasks",
-    subtitle: "Simple and focused",
+    subtitle: "Try it — check off a task",
     desc: "Add tasks from the dashboard or tasks page. Check them off when done — each completed task spawns a building in your city.",
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="ob-hero-icon">
-        <rect x="6" y="6" width="36" height="36" rx="8" fill="#10B981" opacity="0.15"/>
-        <path d="M16 24l5 5 11-11" stroke="#10B981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    ),
+    demo: <TaskDemo />,
   },
   {
     title: "Explore Your City",
     subtitle: "Walk around or drive",
     desc: "Visit the City tab to see your 3D world. You can even hop into a car and cruise through the streets you built!",
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="ob-hero-icon">
-        <rect x="4" y="20" width="40" height="16" rx="4" fill="#10B981"/>
-        <circle cx="14" cy="36" r="4" fill="#065F46"/><circle cx="34" cy="36" r="4" fill="#065F46"/>
-        <circle cx="14" cy="36" r="2" fill="#D1FAE5"/><circle cx="34" cy="36" r="2" fill="#D1FAE5"/>
-        <path d="M12 20l4-10h16l4 10" stroke="#059669" strokeWidth="2"/>
-        <rect x="16" y="13" width="6" height="7" rx="1" fill="#D1FAE5" opacity="0.6"/>
-        <rect x="26" y="13" width="6" height="7" rx="1" fill="#D1FAE5" opacity="0.6"/>
-      </svg>
-    ),
+    demo: <CityDemo />,
   },
   {
     title: "Stay Focused",
-    subtitle: "Deep Focus timer",
+    subtitle: "Try the deep focus timer",
     desc: "Use the Focus tab for Pomodoro-style sessions with ambient sounds. Completed sessions also add buildings to your city.",
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" className="ob-hero-icon">
-        <circle cx="24" cy="24" r="20" fill="#10B981" opacity="0.15"/>
-        <circle cx="24" cy="24" r="16" stroke="#10B981" strokeWidth="2.5"/>
-        <line x1="24" y1="12" x2="24" y2="24" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round"/>
-        <line x1="24" y1="24" x2="32" y2="28" stroke="#059669" strokeWidth="2.5" strokeLinecap="round"/>
-        <circle cx="24" cy="24" r="2.5" fill="#10B981"/>
-      </svg>
-    ),
+    demo: <FocusDemo />,
   },
 ];
 
 export default function Onboarding() {
   const { dispatch } = useStore();
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev">("next");
+  const [animating, setAnimating] = useState(false);
   const [selectedWs, setSelectedWs] = useState<string | null>(null);
   const [sectionFilter, setSectionFilter] = useState<"all" | string>("all");
+  const [showConfetti, setShowConfetti] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
-  const filteredWorkspaces = sectionFilter === "all"
-    ? WORKSPACES
-    : WORKSPACES.filter((w) => w.section === sectionFilter);
+  const filteredWorkspaces =
+    sectionFilter === "all"
+      ? WORKSPACES
+      : WORKSPACES.filter((w) => w.section === sectionFilter);
+
+  const goTo = useCallback(
+    (next: number, dir: "next" | "prev") => {
+      if (animating) return;
+      setDirection(dir);
+      setAnimating(true);
+      setTimeout(() => {
+        setStep(next);
+        setAnimating(false);
+      }, 280);
+    },
+    [animating]
+  );
 
   function finish(wsId: string) {
-    dispatch({ type: "SET_SETTING", key: "onboarded", value: true });
-    dispatch({ type: "PICK_WORKSPACE", id: wsId, fresh: true });
+    setShowConfetti(true);
+    setTimeout(() => {
+      dispatch({ type: "SET_SETTING", key: "onboarded", value: true });
+      dispatch({ type: "PICK_WORKSPACE", id: wsId, fresh: true });
+    }, 900);
   }
 
   function handleSkip() {
@@ -82,31 +353,74 @@ export default function Onboarding() {
     dispatch({ type: "PICK_WORKSPACE", id: "developer", fresh: true });
   }
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "ArrowRight" || e.key === "Enter") {
+        if (step < STEPS.length) goTo(step + 1, "next");
+      } else if (e.key === "ArrowLeft") {
+        if (step > 0) goTo(step - 1, "prev");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, goTo]);
+
+  const progressPct = ((step) / STEPS.length) * 100;
+
   if (step < STEPS.length) {
     const s = STEPS[step];
     return (
       <div className="ob-backdrop">
-        <div className="ob-card">
+        <Confetti active={showConfetti} />
+        <div
+          ref={cardRef}
+          className={`ob-card ob-card-interactive ${animating ? (direction === "next" ? "ob-exit-left" : "ob-exit-right") : "ob-enter"}`}
+          key={step}
+        >
+          <div className="ob-progress-bar-wrap">
+            <div className="ob-progress-bar" style={{ width: `${progressPct}%` }} />
+          </div>
           <div className="ob-progress">
             {STEPS.map((_, i) => (
-              <div key={i} className={`ob-progress-dot${i === step ? " active" : i < step ? " done" : ""}`} />
+              <button
+                key={i}
+                type="button"
+                className={`ob-progress-dot${i === step ? " active" : i < step ? " done" : ""}${i < step ? " clickable" : ""}`}
+                onClick={() => i < step && goTo(i, "prev")}
+                aria-label={`Step ${i + 1}`}
+              />
             ))}
-            <div className="ob-progress-dot last" />
+            <div className={`ob-progress-dot last${step >= STEPS.length ? " active" : ""}`} />
           </div>
 
-          <div className="ob-icon-wrap">{s.icon}</div>
+          <div className="ob-demo-wrap">{s.demo}</div>
           <h2 className="ob-title">{s.title}</h2>
           <span className="ob-subtitle">{s.subtitle}</span>
           <p className="ob-desc">{s.desc}</p>
 
           <div className="ob-actions">
-            <button type="button" className="ob-skip" onClick={handleSkip}>Skip</button>
-            <button type="button" className="build-btn ob-next" onClick={() => setStep(step + 1)}>
+            {step > 0 && (
+              <button type="button" className="ob-skip" onClick={() => goTo(step - 1, "prev")}>
+                ← Back
+              </button>
+            )}
+            {step === 0 && (
+              <button type="button" className="ob-skip" onClick={handleSkip}>
+                Skip
+              </button>
+            )}
+            <button
+              type="button"
+              className="build-btn ob-next"
+              onClick={() => goTo(step + 1, "next")}
+            >
               {step === STEPS.length - 1 ? "Choose your city →" : "Next →"}
             </button>
           </div>
 
-          <span className="ob-step-label">Step {step + 1} of {STEPS.length + 1}</span>
+          <div className="ob-keyboard-hint">
+            Use <kbd>←</kbd> <kbd>→</kbd> arrow keys to navigate
+          </div>
         </div>
       </div>
     );
@@ -114,16 +428,31 @@ export default function Onboarding() {
 
   return (
     <div className="ob-backdrop">
-      <div className="ob-card ob-card-wide">
+      <Confetti active={showConfetti} />
+      <div
+        className={`ob-card ob-card-wide ob-card-interactive ${animating ? "ob-exit-left" : "ob-enter"}`}
+        key="picker"
+      >
+        <div className="ob-progress-bar-wrap">
+          <div className="ob-progress-bar" style={{ width: "100%" }} />
+        </div>
         <div className="ob-progress">
           {STEPS.map((_, i) => (
-            <div key={i} className="ob-progress-dot done" />
+            <button
+              key={i}
+              type="button"
+              className="ob-progress-dot done clickable"
+              onClick={() => goTo(i, "prev")}
+              aria-label={`Step ${i + 1}`}
+            />
           ))}
           <div className="ob-progress-dot last active" />
         </div>
 
         <h2 className="ob-title">Pick your city theme</h2>
-        <p className="ob-desc">Each theme gives your city a unique look. You can always change it later.</p>
+        <p className="ob-desc">
+          Each theme gives your city a unique look. You can always change it later.
+        </p>
 
         <div className="ob-section-tabs">
           <button
@@ -165,7 +494,9 @@ export default function Onboarding() {
         </div>
 
         <div className="ob-actions">
-          <button type="button" className="ob-skip" onClick={() => setStep(step - 1)}>← Back</button>
+          <button type="button" className="ob-skip" onClick={() => goTo(STEPS.length - 1, "prev")}>
+            ← Back
+          </button>
           <button
             type="button"
             className="build-btn ob-next"

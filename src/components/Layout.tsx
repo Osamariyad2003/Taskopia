@@ -557,7 +557,7 @@ export default function Layout() {
           </NavLink>
 
           <div className="ns-item ns-clerk-user" title="Account">
-            <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: { width: 28, height: 28 } } }} />
+            <UserButton appearance={{ elements: { avatarBox: { width: 28, height: 28 } } }} />
             {!effectiveCollapsed && <span>Account</span>}
           </div>
 

@@ -141,6 +141,9 @@ export interface CarTelemetry {
   speedKmh: number;
   gear: "P" | "D" | "R";
   camMode: "chase" | "hood";
+  rpm?: number;
+  gearNum?: number;
+  drifting?: boolean;
 }
 
 export interface SceneAPI {

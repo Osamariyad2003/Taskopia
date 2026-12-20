@@ -78,6 +78,7 @@ export interface FocusSession {
 export interface AppSettings {
   reducedMotion: boolean;
   night: boolean;
+  onboarded: boolean;
 }
 
 export interface CityProfile {

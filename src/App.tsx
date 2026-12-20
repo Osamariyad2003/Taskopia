@@ -4,6 +4,7 @@ import { SignIn, SignUp, useAuth, RedirectToSignIn, ClerkLoaded } from "@clerk/r
 import { useStore } from "./store";
 import Layout from "./components/Layout";
 import LandingPage from "./pages/LandingPage";
+import Onboarding from "./components/Onboarding";
 import DashboardPage from "./pages/DashboardPage";
 import CityPage from "./pages/CityPage";
 import FocusPage from "./pages/FocusPage";
@@ -62,7 +63,12 @@ export default function App() {
 }
 
 function AuthedApp({ hasWorkspace }: { hasWorkspace: boolean }) {
+  const { state } = useStore();
+
   if (!hasWorkspace) {
+    if (!state.settings.onboarded) {
+      return <Onboarding />;
+    }
     return (
       <Routes>
         <Route path="/" element={<LandingPage />} />

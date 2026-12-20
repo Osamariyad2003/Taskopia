@@ -118,7 +118,7 @@ export function defaultState(): AppState {
     lastSyncAt: null,
     createdAt: Date.now(),
     lastActiveAt: Date.now(),
-    settings: { reducedMotion: false, night: false },
+    settings: { reducedMotion: false, night: false, onboarded: false },
     focusSessions: [],
   };
 }

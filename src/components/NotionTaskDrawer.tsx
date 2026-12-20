@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { SIZES, CATEGORIES, SIZE_SCORE, SIZE_CO2 } from "../constants";
@@ -28,10 +29,14 @@ export default function NotionTaskDrawer({
 }: Props) {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const navigate = useNavigate();
 
   const todo = target.kind === "todo" ? state.todos.find((t) => t.id === target.id) || null : null;
   const built = target.kind === "built" ? state.built.find((b) => b.id === target.id) || null : null;
   const item = todo || built;
+  const linkedNotionPage = built?.notionId
+    ? state.notionPages.find((p) => p.id === built.notionId) || null
+    : null;
 
   const [titleDraft, setTitleDraft] = useState(item?.text || "");
   const [notesDraft, setNotesDraft] = useState(item?.notes || "");
@@ -174,6 +179,19 @@ export default function NotionTaskDrawer({
             {todo && (
               <button type="button" className="build-btn" style={{ height: 32, padding: "0 12px", fontSize: 12 }} onClick={handleCompleteTodo}>
                 Complete & Build
+              </button>
+            )}
+            {linkedNotionPage && (
+              <button
+                type="button"
+                className="ghost"
+                style={{ height: 32, padding: "0 10px", fontSize: 12 }}
+                onClick={() => {
+                  onClose();
+                  navigate(`/notion/${linkedNotionPage.id}`);
+                }}
+              >
+                Open Notion Page
               </button>
             )}
             {built && onOpenInCity && (

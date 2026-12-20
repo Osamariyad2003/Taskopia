@@ -1,18 +1,75 @@
 // api/notion-auth.js
-// Redirects the user to Notion's OAuth authorization page.
-// Required env vars:
+// Redirects the user to Notion's OAuth authorization page,
+// or reports Notion configuration status when called with ?mode=status.
+// Required env vars for OAuth:
 //   NOTION_OAUTH_CLIENT_ID — from your public Notion integration
 //   NOTION_OAUTH_REDIRECT_URI — e.g. https://taskopia-olive.vercel.app/api/notion-callback
 
-export default function handler(req, res) {
+const NOTION_API = "https://api.notion.com/v1";
+const NOTION_VERSION = "2022-06-28";
+
+function isLocalOrigin(raw) {
+  if (!raw || typeof raw !== "string") return false;
+  try {
+    const u = new URL(raw);
+    return (
+      (u.protocol === "http:" || u.protocol === "https:") &&
+      (u.hostname === "localhost" || u.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export default async function handler(req, res) {
   const clientId = process.env.NOTION_OAUTH_CLIENT_ID;
   const redirectUri = process.env.NOTION_OAUTH_REDIRECT_URI;
+  const serverToken = process.env.NOTION_TOKEN;
 
-  if (!clientId || !redirectUri) {
-    return res.status(500).json({ error: "OAuth not configured. Missing NOTION_OAUTH_CLIENT_ID or NOTION_OAUTH_REDIRECT_URI." });
+  if (req.query?.mode === "status") {
+    let workspaceName = "";
+    let serverTokenValid = false;
+
+    if (serverToken) {
+      try {
+        const meResp = await fetch(`${NOTION_API}/users/me`, {
+          headers: {
+            Authorization: `Bearer ${serverToken}`,
+            "Notion-Version": NOTION_VERSION,
+          },
+        });
+        if (meResp.ok) {
+          const me = await meResp.json();
+          serverTokenValid = true;
+          workspaceName = me?.bot?.workspace_name || me?.name || "Notion Workspace";
+        }
+      } catch {
+        // Ignore lookup error and report configured status below
+      }
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({
+      ok: true,
+      oauthConfigured: Boolean(clientId && redirectUri),
+      hasServerToken: Boolean(serverToken),
+      serverTokenValid,
+      workspaceName,
+    });
   }
 
-  const state = req.query.state || "";
+  if (!clientId || !redirectUri) {
+    return res.redirect(
+      `/settings?notion_error=${encodeURIComponent(
+        "Notion OAuth is not configured on the server (missing NOTION_OAUTH_CLIENT_ID or NOTION_OAUTH_REDIRECT_URI).",
+      )}#notion`,
+    );
+  }
+
+  const returnTo = req.query?.return_to || "";
+  const state =
+    req.query?.state ||
+    (isLocalOrigin(returnTo) ? `return_to:${new URL(returnTo).origin}` : "");
 
   const params = new URLSearchParams({
     client_id: clientId,

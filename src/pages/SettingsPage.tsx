@@ -1,23 +1,55 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { defaultState, getWorkspace } from "../utils";
 import { useNotionSync } from "../hooks/useNotionSync";
-import { useNotionOAuth } from "../hooks/useNotionOAuth";
+import { useNotionOAuth, type NotionServerStatus } from "../hooks/useNotionOAuth";
 import ConfirmDialog from "../components/ConfirmDialog";
 import CreateCityModal from "../components/CreateCityModal";
+import NotionPagePickerModal from "../components/NotionPagePickerModal";
 
 export default function SettingsPage() {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const location = useLocation();
+  const notionSectionRef = useRef<HTMLElement | null>(null);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [createCityOpen, setCreateCityOpen] = useState(false);
   const [deletingCityId, setDeletingCityId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
+  const [notionPickerOpen, setNotionPickerOpen] = useState(false);
+  const [serverStatus, setServerStatus] = useState<NotionServerStatus | null>(null);
+  const [showTokenInput, setShowTokenInput] = useState(false);
+  const [manualToken, setManualToken] = useState("");
   const { sync, syncing, lastError, lastSyncAt, isConnected } = useNotionSync();
-  const { connection, connect, disconnect } = useNotionOAuth();
+  const {
+    connection,
+    oauthError,
+    connect,
+    connectServerToken,
+    connectWithToken,
+    disconnect,
+    checkServerStatus,
+  } = useNotionOAuth();
+
+  useEffect(() => {
+    let active = true;
+    checkServerStatus().then((res) => {
+      if (active && res) setServerStatus(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [checkServerStatus]);
+
+  useEffect(() => {
+    if (location.hash === "#notion" && notionSectionRef.current) {
+      notionSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [location.hash]);
 
   function handleExport() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -221,10 +253,10 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="settings-section glass">
+        <section id="notion" ref={notionSectionRef} className="settings-section glass">
           <h3>Notion Sync</h3>
           <p className="section-desc">
-            Connect your Notion workspace to automatically sync completed tasks as 3D buildings in your city.
+            Connect your Notion workspace to sync completed tasks as 3D buildings and view Notion pages under Workspace in the sidebar.
           </p>
 
           {isConnected && connection ? (
@@ -241,14 +273,19 @@ export default function SettingsPage() {
                   )}
                   <div>
                     <strong>{connection.workspace_name || "Notion Workspace"}</strong>
-                    <span className="notion-connected-label">Connected</span>
+                    <span className="notion-connected-label">
+                      Connected{connection.mode === "server" ? " · Local integration" : connection.mode === "token" ? " · Integration token" : ""}
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="ghost danger"
                   style={{ height: 32, padding: "0 12px", fontSize: 12 }}
-                  onClick={disconnect}
+                  onClick={() => {
+                    disconnect();
+                    toast("Disconnected from Notion", "warn");
+                  }}
                 >
                   Disconnect
                 </button>
@@ -275,33 +312,94 @@ export default function SettingsPage() {
                     </>
                   )}
                 </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setNotionPickerOpen(true)}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                  </svg>
+                  Fetch Notion Pages
+                </button>
               </div>
               {lastSyncAt && (
                 <p className="section-desc" style={{ marginTop: 8, fontSize: 12 }}>
-                  Last synced: {new Date(lastSyncAt).toLocaleString()} · {state.syncedNotionIds.length} tasks synced total
+                  Last synced: {new Date(lastSyncAt).toLocaleString()} · {state.syncedNotionIds.length} tasks synced · {state.notionPages.length} page{state.notionPages.length === 1 ? "" : "s"} in Workspace
                 </p>
               )}
             </>
           ) : (
-            <div className="settings-data-actions">
-              <button
-                className="build-btn"
-                onClick={connect}
-                style={{ minWidth: 200 }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
-                  <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
-                  <polyline points="10 17 15 12 10 7" />
-                  <line x1="15" y1="12" x2="3" y2="12" />
-                </svg>
-                Connect to Notion
-              </button>
-            </div>
+            <>
+              <div className="settings-data-actions">
+                <button
+                  type="button"
+                  className="build-btn"
+                  onClick={connect}
+                  style={{ minWidth: 200 }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
+                    <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+                    <polyline points="10 17 15 12 10 7" />
+                    <line x1="15" y1="12" x2="3" y2="12" />
+                  </svg>
+                  Connect to Notion
+                </button>
+
+                {serverStatus?.hasServerToken && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      connectServerToken(serverStatus.workspaceName || "Local Notion Integration");
+                      toast(`Connected to ${serverStatus.workspaceName || "Notion"}`, "ok");
+                    }}
+                  >
+                    Use Local Integration{serverStatus.workspaceName ? ` (${serverStatus.workspaceName})` : ""}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setShowTokenInput((v) => !v)}
+                >
+                  {showTokenInput ? "Cancel" : "Use Integration Token"}
+                </button>
+              </div>
+
+              {showTokenInput && (
+                <form
+                  className="npick-url-form"
+                  style={{ marginTop: 6 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!manualToken.trim()) return;
+                    connectWithToken(manualToken);
+                    setManualToken("");
+                    setShowTokenInput(false);
+                    toast("Connected with Notion integration token", "ok");
+                  }}
+                >
+                  <input
+                    type="password"
+                    className="input"
+                    value={manualToken}
+                    onChange={(e) => setManualToken(e.target.value)}
+                    placeholder="Paste Notion internal integration secret (ntn_... or secret_...)"
+                  />
+                  <button type="submit" className="build-btn" disabled={!manualToken.trim()}>
+                    Connect
+                  </button>
+                </form>
+              )}
+            </>
           )}
 
-          {lastError && (
-            <p className="section-desc" style={{ marginTop: 8, fontSize: 12, color: "var(--err, #e74c3c)" }}>
-              Error: {lastError}
+          {(oauthError || lastError) && (
+            <p className="section-desc" style={{ marginTop: 8, fontSize: 12, color: "var(--warn, #e74c3c)" }}>
+              Error: {oauthError || lastError}
             </p>
           )}
         </section>
@@ -374,6 +472,8 @@ export default function SettingsPage() {
       )}
 
       {createCityOpen && <CreateCityModal onClose={() => setCreateCityOpen(false)} />}
+
+      {notionPickerOpen && <NotionPagePickerModal onClose={() => setNotionPickerOpen(false)} />}
     </div>
   );
 }

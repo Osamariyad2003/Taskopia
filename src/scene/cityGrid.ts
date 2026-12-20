@@ -360,6 +360,51 @@ export function getOccupiedBlocksFromBuildings(built: { x: number; z: number; si
   return Array.from(map.values());
 }
 
+export function getAvailableEpicPlotsForBuildings(
+  built: { x: number; z: number; size?: Size }[],
+  maxPlots: number = 12,
+): { x: number; z: number }[] {
+  const occupiedKeys = getOccupiedBlockKeys(built);
+  const candidates: BlockCoord[] = [];
+  const seen = new Set<string>();
+
+  for (const sec of CITY_SECTIONS) {
+    for (const b of sec.blocks) {
+      const key = `${b.bx},${b.bz}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        candidates.push(b);
+      }
+    }
+  }
+  for (const b of blockSpiral(60)) {
+    const key = `${b.bx},${b.bz}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      candidates.push(b);
+    }
+  }
+
+  const radius = getTaskClearanceRadius("epic");
+  const out: { x: number; z: number }[] = [];
+  for (const b of candidates) {
+    if (out.length >= maxPlots) break;
+    const footprint = [
+      `${b.bx},${b.bz}`,
+      `${b.bx + 1},${b.bz}`,
+      `${b.bx},${b.bz + 1}`,
+      `${b.bx + 1},${b.bz + 1}`,
+    ];
+    if (footprint.some((k) => occupiedKeys.has(k))) continue;
+    const cx = (b.bx + 0.5) * BLOCK_STRIDE;
+    const cz = (b.bz + 0.5) * BLOCK_STRIDE;
+    if (!hasBuildingCollision(cx, cz, radius, built)) {
+      out.push({ x: cx, z: cz });
+    }
+  }
+  return out;
+}
+
 export function getAvailablePlotsForBuildings(
   built: { x: number; z: number; size?: Size }[],
   extraSlots: number = 12,

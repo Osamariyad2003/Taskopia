@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from "react";
+﻿import { useEffect, useRef, useCallback } from "react";
 import * as THREE from "three";
 import { useStore } from "../store";
 import { SIZE_SCALE } from "../constants";
@@ -17,12 +17,15 @@ import {
   getStreetPropPositionsForBlocks,
   getOccupiedBlocksFromBuildings,
   getAvailablePlotsForBuildings,
+  getAvailableEpicPlotsForBuildings,
   hasBuildingCollision,
 } from "./cityGrid";
 import { buildRoads, buildStreetLights, buildTrees, buildBenches, buildCentralPlaza, buildPark, buildMonument, buildAmbientCars, buildPedestrians } from "./cityProps";
 import { createSkyDome, createCloudsGroup, createGrassTexture } from "./skyAndTextures";
 import { attachBuildingSignAndLabel } from "./buildingSign";
-import type { BuiltTask, Workspace } from "../types";
+import { buildPlayerCar, type PlayerCarRig } from "./playerCar";
+import { CarFx } from "./carEffects";
+import type { BuiltTask, Size, Workspace } from "../types";
 
 function buildSectionPads(blocks: { bx: number; bz: number }[], built: BuiltTask[]): THREE.Group {
   const g = new THREE.Group();
@@ -122,6 +125,24 @@ function taskSignature(b: BuiltTask, wsId: string): string {
   return `${wsId}|${b.text}|${b.size}|${b.category}|${Math.round(b.x * 10)},${Math.round(b.z * 10)}|${JSON.stringify(b.custom || {})}`;
 }
 
+export interface PlacementOptions {
+  excludeId?: string;
+  size?: Size;
+}
+
+export interface CarControlInput {
+  throttle: number;
+  steer: number;
+  brake: boolean;
+  boost: boolean;
+}
+
+export interface CarTelemetry {
+  speedKmh: number;
+  gear: "P" | "D" | "R";
+  camMode: "chase" | "hood";
+}
+
 export interface SceneAPI {
   worldGroup: THREE.Group;
   scene: THREE.Scene;
@@ -134,13 +155,18 @@ export interface SceneAPI {
   particlesGroup: THREE.Group;
   cityGroup: THREE.Group;
   plotMarkersGroup: THREE.Group;
-  enterPlacementMode: (onPlace: (x: number, z: number) => void) => void;
+  enterPlacementMode: (onPlace: (x: number, z: number) => void, opts?: PlacementOptions) => void;
   exitPlacementMode: () => void;
   setAutoRotate: (enabled: boolean) => void;
   enterHumanView: (startX?: number, startZ?: number) => void;
   exitHumanView: () => void;
   stepHuman: (forward: number, strafe: number) => void;
   moveHuman: (dx: number, dz: number) => void;
+  enterCarView: (startX?: number, startZ?: number, colorHex?: string) => void;
+  exitCarView: () => void;
+  setCarControl: (ctrl: Partial<CarControlInput>) => void;
+  setCarCameraMode: (mode: "chase" | "hood") => void;
+  setCarColor: (hex: string) => void;
   setLabelsVisible: (visible: boolean) => void;
   getHumanPos: () => { x: number; z: number } | null;
   placeAtNearest: () => boolean;
@@ -194,10 +220,12 @@ export default function WorldScene({
   apiRef,
   onSelectBuilding,
   onHoverBuilding,
+  onCarTelemetry,
 }: {
   apiRef: React.MutableRefObject<SceneAPI | null>;
   onSelectBuilding?: (task: BuiltTask) => void;
   onHoverBuilding?: (info: { task: BuiltTask; x: number; y: number } | null) => void;
+  onCarTelemetry?: (info: CarTelemetry) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { state } = useStore();
@@ -205,6 +233,7 @@ export default function WorldScene({
   const placementRef = useRef<{ active: boolean; callback: ((x: number, z: number) => void) | null }>({ active: false, callback: null });
   const autoRotateRef = useRef(true);
   const labelsVisibleRef = useRef(true);
+  const nightRef = useRef(Boolean(state.settings.night));
   const humanRef = useRef({
     active: false,
     pos: new THREE.Vector3(0, 1.65, 12.5),
@@ -212,6 +241,49 @@ export default function WorldScene({
     pitch: 0.04,
     bob: 0,
     keys: new Set<string>(),
+  });
+  const carRef = useRef<{
+    active: boolean;
+    rig: PlayerCarRig | null;
+    pos: THREE.Vector3;
+    yaw: number;
+    speed: number;
+    steerAngle: number;
+    camMode: "chase" | "hood";
+    camPos: THREE.Vector3;
+    camLook: THREE.Vector3;
+    camOffsetYaw: number;
+    camOffsetPitch: number;
+    keys: Set<string>;
+    touch: CarControlInput;
+    lastTelemetryAt: number;
+    vx: number;
+    vz: number;
+    rpm: number;
+    shake: number;
+    fx: CarFx | null;
+    baseFov: number;
+  }>({
+    active: false,
+    rig: null,
+    pos: new THREE.Vector3(0, 0, 12.5),
+    yaw: Math.PI,
+    speed: 0,
+    steerAngle: 0,
+    camMode: "chase",
+    camPos: new THREE.Vector3(0, 4, 21),
+    camLook: new THREE.Vector3(0, 1, 10),
+    camOffsetYaw: 0,
+    camOffsetPitch: 0,
+    keys: new Set<string>(),
+    touch: { throttle: 0, steer: 0, brake: false, boost: false },
+    lastTelemetryAt: 0,
+    vx: 0,
+    vz: 0,
+    rpm: 0.15,
+    shake: 0,
+    fx: null,
+    baseFov: 46,
   });
   const onSelectRef = useRef(onSelectBuilding);
   useEffect(() => {
@@ -221,6 +293,14 @@ export default function WorldScene({
   useEffect(() => {
     onHoverRef.current = onHoverBuilding;
   }, [onHoverBuilding]);
+  const onCarTelemetryRef = useRef(onCarTelemetry);
+  useEffect(() => {
+    onCarTelemetryRef.current = onCarTelemetry;
+  }, [onCarTelemetry]);
+  useEffect(() => {
+    nightRef.current = Boolean(state.settings.night);
+    carRef.current.rig?.setNightLights(nightRef.current);
+  }, [state.settings.night]);
   const dragRef = useRef({ active: false, lx: 0, ly: 0, pointers: new Map<number, { x: number; y: number }>() });
   const particleSysRef = useRef<{ obj: THREE.Points; speeds: Float32Array; kind: string; t: number }[]>([]);
   const skyUniformsRef = useRef<{ topColor: { value: THREE.Color }; bottomColor: { value: THREE.Color } } | null>(null);
@@ -317,40 +397,51 @@ export default function WorldScene({
     const cityGroup = new THREE.Group(); scene.add(cityGroup);
     const plotMarkersGroup = new THREE.Group(); scene.add(plotMarkersGroup);
 
-    function showPlotMarkers() {
+    function showPlotMarkers(opts?: PlacementOptions) {
       while (plotMarkersGroup.children.length > 0) {
         const c = plotMarkersGroup.children[0];
         plotMarkersGroup.remove(c);
         c.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
       }
-      const existing = worldGroup.children.map((c) => ({
-        x: c.position.x,
-        z: c.position.z,
-        size: c.userData?.size,
-      }));
-      const plots = getAvailablePlotsForBuildings(existing, 16);
+      const existing = worldGroup.children
+        .filter((c) => !opts?.excludeId || c.userData?.id !== opts.excludeId)
+        .map((c) => ({
+          x: c.position.x,
+          z: c.position.z,
+          size: c.userData?.size as Size | undefined,
+        }));
+      const isEpic = opts?.size === "epic";
+      const plots = isEpic
+        ? getAvailableEpicPlotsForBuildings(existing, 12)
+        : getAvailablePlotsForBuildings(existing, 20);
+      const padSize = isEpic ? 15 : 8;
+      const edgeSize = isEpic ? 15.6 : 8.4;
+      const innerSize = isEpic ? 12 : 6;
+      const cornerOff = isEpic ? 7.2 : 3.8;
+      const markerColor = isEpic ? 0xf5c674 : 0x7ee0b1;
+
       for (const p of plots) {
         const plotGroup = new THREE.Group();
         plotGroup.position.set(p.x, 0.06, p.z);
         plotGroup.userData = { isPlot: true, plotX: p.x, plotZ: p.z };
 
-        const geo = new THREE.PlaneGeometry(8, 8);
+        const geo = new THREE.PlaneGeometry(padSize, padSize);
         const mat = new THREE.MeshBasicMaterial({
-          color: 0x7ee0b1, transparent: true, opacity: 0.22,
+          color: markerColor, transparent: true, opacity: 0.22,
           side: THREE.DoubleSide, depthWrite: false,
         });
         const plane = new THREE.Mesh(geo, mat);
         plane.rotation.x = -Math.PI / 2;
         plotGroup.add(plane);
 
-        const edgeGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(8.4, 8.4));
-        const edgeMat = new THREE.LineBasicMaterial({ color: 0x7ee0b1, transparent: true, opacity: 0.9, linewidth: 2 });
+        const edgeGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(edgeSize, edgeSize));
+        const edgeMat = new THREE.LineBasicMaterial({ color: markerColor, transparent: true, opacity: 0.9, linewidth: 2 });
         const edges = new THREE.LineSegments(edgeGeo, edgeMat);
         edges.rotation.x = -Math.PI / 2;
         edges.position.y = 0.02;
         plotGroup.add(edges);
 
-        const dashes = new THREE.EdgesGeometry(new THREE.PlaneGeometry(6, 6));
+        const dashes = new THREE.EdgesGeometry(new THREE.PlaneGeometry(innerSize, innerSize));
         const dashMat = new THREE.LineDashedMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, dashSize: 0.6, gapSize: 0.4 });
         const inner = new THREE.LineSegments(dashes, dashMat);
         inner.rotation.x = -Math.PI / 2;
@@ -364,14 +455,14 @@ export default function WorldScene({
           0, 0, -0.6,  0, 0, 0.6,
         ]);
         plusGeo.setAttribute("position", new THREE.BufferAttribute(pv, 3));
-        const plusMat = new THREE.LineBasicMaterial({ color: 0x7ee0b1, transparent: true, opacity: 0.7 });
+        const plusMat = new THREE.LineBasicMaterial({ color: markerColor, transparent: true, opacity: 0.7 });
         const plus = new THREE.LineSegments(plusGeo, plusMat);
         plus.position.y = 0.08;
         plotGroup.add(plus);
 
         const pillarGeo = new THREE.CylinderGeometry(0.12, 0.12, 4, 6);
-        const pillarMat = new THREE.MeshBasicMaterial({ color: 0x7ee0b1, transparent: true, opacity: 0.25 });
-        const corners = [[-3.8, -3.8], [3.8, -3.8], [-3.8, 3.8], [3.8, 3.8]];
+        const pillarMat = new THREE.MeshBasicMaterial({ color: markerColor, transparent: true, opacity: 0.25 });
+        const corners = [[-cornerOff, -cornerOff], [cornerOff, -cornerOff], [-cornerOff, cornerOff], [cornerOff, cornerOff]];
         for (const [cx, cz] of corners) {
           const pillar = new THREE.Mesh(pillarGeo, pillarMat);
           pillar.position.set(cx, 2, cz);
@@ -379,7 +470,7 @@ export default function WorldScene({
         }
 
         const beaconGeo = new THREE.SphereGeometry(0.35, 8, 8);
-        const beaconMat = new THREE.MeshBasicMaterial({ color: 0x7ee0b1, transparent: true, opacity: 0.6 });
+        const beaconMat = new THREE.MeshBasicMaterial({ color: markerColor, transparent: true, opacity: 0.6 });
         const beacon = new THREE.Mesh(beaconGeo, beaconMat);
         beacon.position.y = 4.2;
         beacon.name = "plot-beacon";
@@ -397,14 +488,14 @@ export default function WorldScene({
       }
     }
 
-    const enterPlacementMode = (onPlace: (x: number, z: number) => void) => {
+    const enterPlacementMode = (onPlace: (x: number, z: number) => void, opts?: PlacementOptions) => {
       placementRef.current = { active: true, callback: onPlace };
       const api = apiRef.current;
       if (api) {
-        showPlotMarkers();
+        showPlotMarkers(opts);
         const prevDist = ctrls.dist;
         const prevPhi = ctrls.phi;
-        const targetDist = Math.max(prevDist, 48);
+        const targetDist = Math.max(prevDist, opts?.size === "epic" ? 60 : 48);
         const targetPhi = Math.min(prevPhi, Math.PI * 0.26);
         const t0 = performance.now();
         function zoomOut() {
@@ -432,9 +523,9 @@ export default function WorldScene({
     const _playerMax = new THREE.Vector3();
     const PLAYER_RADIUS = 0.45;
 
-    const checkCollision = (nx: number, nz: number): boolean => {
-      _playerMin.set(nx - PLAYER_RADIUS, 0, nz - PLAYER_RADIUS);
-      _playerMax.set(nx + PLAYER_RADIUS, 1.8, nz + PLAYER_RADIUS);
+    const checkCollision = (nx: number, nz: number, radius = PLAYER_RADIUS): boolean => {
+      _playerMin.set(nx - radius, 0, nz - radius);
+      _playerMax.set(nx + radius, 1.8, nz + radius);
       for (const child of worldGroup.children) {
         if (!child.visible) continue;
         _collisionBox.setFromObject(child);
@@ -470,7 +561,118 @@ export default function WorldScene({
       }
     };
 
+    const disposeCarRig = () => {
+      const c = carRef.current;
+      if (c.fx) {
+        c.fx.dispose();
+        c.fx = null;
+      }
+      if (c.rig) {
+        scene.remove(c.rig.root);
+        c.rig.root.traverse((o: any) => {
+          o.geometry?.dispose?.();
+          if (o.material) {
+            if (Array.isArray(o.material)) o.material.forEach((m: any) => m.dispose());
+            else o.material.dispose?.();
+          }
+        });
+        c.rig = null;
+      }
+    };
+
+    const findClearCarSpawn = (sx: number, sz: number): { x: number; z: number } => {
+      const offsets: Array<[number, number]> = [
+        [0, 0], [0, 8], [0, -8], [8, 0], [-8, 0],
+        [12, 12], [-12, 12], [12, -12], [-12, -12],
+        [0, 18], [18, 0], [-18, 0], [0, -18],
+      ];
+      for (const [ox, oz] of offsets) {
+        const tx = clamp(sx + ox, -100, 100);
+        const tz = clamp(sz + oz, -100, 100);
+        if (!checkCollision(tx, tz, 1.45)) return { x: tx, z: tz };
+      }
+      return { x: 0, z: 14 };
+    };
+
+    const enterCarView = (startX?: number, startZ?: number, colorHex?: string) => {
+      if (humanRef.current.active) {
+        humanRef.current.active = false;
+        humanRef.current.keys.clear();
+      }
+      disposeCarRig();
+      const c = carRef.current;
+      const rig = buildPlayerCar(colorHex || "#009e5c");
+      rig.setNightLights(nightRef.current);
+      const spawn = findClearCarSpawn(startX ?? 0, startZ ?? 14);
+      c.rig = rig;
+      c.active = true;
+      c.pos.set(spawn.x, 0, spawn.z);
+      c.yaw = Math.PI;
+      c.speed = 0;
+      c.steerAngle = 0;
+      c.camMode = "chase";
+      c.camOffsetYaw = 0;
+      c.camOffsetPitch = 0;
+      c.keys.clear();
+      c.touch = { throttle: 0, steer: 0, brake: false, boost: false };
+      c.vx = 0;
+      c.vz = 0;
+      c.rpm = 0.15;
+      c.shake = 0;
+      c.baseFov = 46;
+      c.fx = new CarFx(scene);
+
+      rig.root.position.copy(c.pos);
+      rig.root.rotation.y = c.yaw;
+      scene.add(rig.root);
+
+      const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+      c.camPos.set(c.pos.x - fx * 9, 4.1, c.pos.z - fz * 9);
+      c.camLook.set(c.pos.x + fx * 4, 1.3, c.pos.z + fz * 4);
+      camera.position.copy(c.camPos);
+      camera.lookAt(c.camLook);
+      onCarTelemetryRef.current?.({ speedKmh: 0, gear: "P", camMode: "chase" });
+    };
+
+    const exitCarView = () => {
+      const c = carRef.current;
+      if (!c.active) return;
+      c.active = false;
+      c.keys.clear();
+      c.touch = { throttle: 0, steer: 0, brake: false, boost: false };
+      c.speed = 0;
+      c.vx = 0;
+      c.vz = 0;
+      c.rpm = 0.15;
+      c.shake = 0;
+      disposeCarRig();
+      ctrls.target.set(clamp(c.pos.x, -40, 40), 1.2, clamp(c.pos.z, -40, 40));
+      ctrls.phi = Math.PI * 0.32;
+      ctrls.dist = 38;
+      if (apiRef.current) applyCam(apiRef.current);
+    };
+
+    const setCarControl = (ctrl: Partial<CarControlInput>) => {
+      carRef.current.touch = { ...carRef.current.touch, ...ctrl };
+    };
+
+    const setCarCameraMode = (mode: "chase" | "hood") => {
+      carRef.current.camMode = mode;
+      carRef.current.camOffsetYaw = 0;
+      carRef.current.camOffsetPitch = 0;
+      onCarTelemetryRef.current?.({
+        speedKmh: Math.round(Math.abs(carRef.current.speed) * 3.6),
+        gear: Math.abs(carRef.current.speed) < 0.3 ? "P" : carRef.current.speed > 0 ? "D" : "R",
+        camMode: mode,
+      });
+    };
+
+    const setCarColor = (hex: string) => {
+      carRef.current.rig?.setColor(hex);
+    };
+
     const enterHumanView = (startX?: number, startZ?: number) => {
+      if (carRef.current.active) exitCarView();
       const h = humanRef.current;
       h.active = true;
       h.pos.set(startX ?? 0, 1.65, startZ ?? 12.5);
@@ -489,7 +691,7 @@ export default function WorldScene({
       ctrls.target.set(clamp(h.pos.x, -40, 40), 1.2, clamp(h.pos.z - 6, -40, 40));
       ctrls.phi = Math.PI * 0.32;
       ctrls.dist = 36;
-      applyCam({ worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, enterHumanView, exitHumanView, stepHuman, moveHuman, setLabelsVisible, getHumanPos, placeAtNearest });
+      if (apiRef.current) applyCam(apiRef.current);
     };
 
     const stepHuman = (forward: number, strafe: number) => {
@@ -534,7 +736,7 @@ export default function WorldScene({
       return false;
     };
 
-    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, enterHumanView, exitHumanView, stepHuman, moveHuman, setLabelsVisible, getHumanPos, placeAtNearest };
+    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, enterHumanView, exitHumanView, stepHuman, moveHuman, enterCarView, exitCarView, setCarControl, setCarCameraMode, setCarColor, setLabelsVisible, getHumanPos, placeAtNearest };
     apiRef.current = api;
 
     applyCam(api);
@@ -577,7 +779,7 @@ export default function WorldScene({
     };
     const onMove = (e: PointerEvent) => {
       if (!drag.active || !drag.pointers.has(e.pointerId)) {
-        if (!drag.active && !placementRef.current.active && !humanRef.current.active && onHoverRef.current) {
+        if (!drag.active && !placementRef.current.active && !humanRef.current.active && !carRef.current.active && onHoverRef.current) {
           const now = performance.now();
           if (now - lastHoverAt < 45) return;
           lastHoverAt = now;
@@ -612,6 +814,11 @@ export default function WorldScene({
         humanRef.current.yaw -= dx * 0.0045;
         humanRef.current.pitch = clamp(humanRef.current.pitch - dy * 0.0038, -0.7, 0.95);
         applyHumanCam(api.camera, humanRef.current);
+        return;
+      }
+      if (carRef.current.active) {
+        carRef.current.camOffsetYaw = clamp(carRef.current.camOffsetYaw - dx * 0.005, -2.2, 2.2);
+        carRef.current.camOffsetPitch = clamp(carRef.current.camOffsetPitch + dy * 0.003, -0.25, 0.55);
         return;
       }
       api.ctrls.theta -= dx * 0.005;
@@ -678,13 +885,26 @@ export default function WorldScene({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!humanRef.current.active) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (carRef.current.active) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.code === "KeyC" && !e.repeat) {
+          const nextMode = carRef.current.camMode === "chase" ? "hood" : "chase";
+          api.setCarCameraMode(nextMode);
+          return;
+        }
+        carRef.current.keys.add(e.code);
+        return;
+      }
+      if (!humanRef.current.active) return;
       humanRef.current.keys.add(e.code);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       humanRef.current.keys.delete(e.code);
+      carRef.current.keys.delete(e.code);
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -811,8 +1031,207 @@ export default function WorldScene({
         }
       }
 
-      // Human View movement or gentle orbit drift
-      if (humanRef.current.active) {
+      // Car View driving physics, Human View walking, or gentle orbit drift
+      if (carRef.current.active && carRef.current.rig) {
+        const c = carRef.current;
+        const rig = c.rig!;
+        const k = c.keys;
+        const kbThrottle = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
+        const kbSteer = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+        const throttle = clamp(kbThrottle + c.touch.throttle, -1, 1);
+        const steerInput = clamp(kbSteer + c.touch.steer, -1, 1);
+        const handbrake = k.has("Space") || c.touch.brake;
+        const boost = k.has("ShiftLeft") || k.has("ShiftRight") || c.touch.boost;
+
+        // --- 1) Steering + yaw (bicycle model) using forward speed from the current heading
+        let sinY = Math.sin(c.yaw);
+        let cosY = Math.cos(c.yaw);
+        let fwdV = c.vx * sinY + c.vz * cosY;
+        const steerMax = 0.58 / (1 + Math.abs(fwdV) / 11);
+        const targetSteer = -steerInput * steerMax;
+        c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 9);
+        let yawRate = (fwdV * Math.tan(c.steerAngle)) / 2.3;
+        if (handbrake && Math.abs(fwdV) > 5) yawRate *= 1.8;
+        yawRate = clamp(yawRate, -2.7, 2.7);
+        c.yaw += yawRate * dt;
+
+        // --- 2) Re-project the (unchanged) world velocity into the new heading: this is what makes the car drift
+        sinY = Math.sin(c.yaw);
+        cosY = Math.cos(c.yaw);
+        fwdV = c.vx * sinY + c.vz * cosY;
+        let latV = c.vx * cosY - c.vz * sinY;
+
+        // --- 3) Engine, brakes, drag and tire grip
+        const maxFwd = boost ? 41 : 30;
+        const maxRev = -9;
+        const accel = boost ? 30 : 21;
+        if (handbrake) {
+          fwdV *= Math.exp(-dt * 1.5);
+        } else if (throttle > 0.05) {
+          if (fwdV < -0.5) {
+            fwdV += 36 * dt;
+          } else {
+            const room = Math.max(0, 1 - fwdV / maxFwd);
+            fwdV = Math.min(maxFwd, fwdV + accel * (0.22 + 0.78 * room) * throttle * dt);
+          }
+        } else if (throttle < -0.05) {
+          if (fwdV > 0.8) fwdV = Math.max(0, fwdV + 38 * throttle * dt);
+          else fwdV = Math.max(maxRev, fwdV + 12 * throttle * dt);
+        } else {
+          fwdV *= Math.exp(-dt * 0.32);
+          const roll = 1.5 * dt;
+          fwdV = Math.abs(fwdV) <= roll ? 0 : fwdV - Math.sign(fwdV) * roll;
+        }
+        const slideGrip = handbrake ? 1.0 : (boost ? 6.2 : 8.6) - Math.min(3.6, Math.abs(fwdV) / 9);
+        latV *= Math.exp(-slideGrip * dt);
+
+        c.vx = sinY * fwdV + cosY * latV;
+        c.vz = cosY * fwdV - sinY * latV;
+
+        // --- 4) Move with building collision (slide along walls, bounce on head-on hits)
+        const carHits = (tx: number, tz: number) => {
+          const minX = tx - 1.15, maxX = tx + 1.15;
+          const minZ = tz - 1.15, maxZ = tz + 1.15;
+          const box = new THREE.Box3();
+          for (const child of api.worldGroup.children) {
+            if (!child.visible) continue;
+            box.setFromObject(child);
+            if (box.isEmpty()) continue;
+            if (maxX > box.min.x && minX < box.max.x && maxZ > box.min.z && minZ < box.max.z) {
+              return true;
+            }
+          }
+          return false;
+        };
+        const nextX = clamp(c.pos.x + c.vx * dt, -118, 118);
+        const nextZ = clamp(c.pos.z + c.vz * dt, -118, 118);
+        let impact = 0;
+        if (!carHits(nextX, nextZ)) {
+          c.pos.x = nextX;
+          c.pos.z = nextZ;
+        } else if (!carHits(nextX, c.pos.z)) {
+          c.pos.x = nextX;
+          impact = Math.abs(c.vz);
+          c.vz *= -0.2;
+          c.vx *= 0.92;
+        } else if (!carHits(c.pos.x, nextZ)) {
+          c.pos.z = nextZ;
+          impact = Math.abs(c.vx);
+          c.vx *= -0.2;
+          c.vz *= 0.92;
+        } else {
+          impact = Math.hypot(c.vx, c.vz);
+          c.vx *= -0.3;
+          c.vz *= -0.3;
+        }
+        if (impact > 3.5) {
+          c.shake = Math.min(1, Math.max(c.shake, impact / 20));
+          c.fx?.thump(Math.min(1, impact / 18));
+        }
+
+        const realFwd = c.vx * sinY + c.vz * cosY;
+        const realLat = c.vx * cosY - c.vz * sinY;
+        c.speed = realFwd;
+        const speedAbs = Math.abs(realFwd);
+        const speedNorm = Math.min(1, speedAbs / 40);
+
+        // --- 5) Gearbox / RPM
+        const gear = clamp(Math.floor(speedAbs / 7) + 1, 1, 6);
+        const gearFrac = clamp((speedAbs - (gear - 1) * 7) / 7, 0, 1);
+        const rpmTarget = clamp(0.16 + gearFrac * 0.72 + Math.max(0, throttle) * 0.1, 0.12, 1);
+        c.rpm += (rpmTarget - c.rpm) * Math.min(1, dt * 9);
+
+        // --- 6) Slip (drifting) & tire smoke
+        let slip = clamp((Math.abs(realLat) - 2.2) / 6, 0, 1);
+        if (handbrake && speedAbs > 5) slip = Math.max(slip, 0.75);
+        const launchSmoke = throttle > 0.9 && realFwd > 0.5 && realFwd < 6 ? 0.45 : 0;
+        const velAngle = Math.hypot(c.vx, c.vz) > 0.5 ? Math.atan2(c.vx, c.vz) : c.yaw;
+        c.fx?.update(dt, {
+          posX: c.pos.x,
+          posZ: c.pos.z,
+          yaw: c.yaw,
+          velAngle,
+          speed: speedAbs,
+          rpm: c.rpm,
+          throttle: Math.max(0, throttle),
+          slip,
+          smoke: launchSmoke,
+        });
+
+        // --- 7) Car mesh pose: heading, wheel steer/spin, body roll & pitch, idle engine shake
+        rig.root.position.set(c.pos.x, 0, c.pos.z);
+        rig.root.rotation.y = c.yaw;
+        rig.frontLeftPivot.rotation.y = c.steerAngle;
+        rig.frontRightPivot.rotation.y = c.steerAngle;
+        const wheelSpin = (realFwd * dt) / 0.37;
+        for (const w of rig.wheels) w.rotation.x += wheelSpin;
+
+        const isBraking = handbrake || (throttle < -0.1 && realFwd > 0.5) || realFwd < -0.2;
+        rig.setBraking(isBraking);
+
+        const targetRoll = -steerInput * Math.min(1, speedAbs / 14) * 0.06 + realLat * 0.008;
+        const targetPitch = throttle > 0.1 && !isBraking ? -0.03 : isBraking ? 0.045 : 0;
+        rig.bodyGroup.rotation.z += (targetRoll - rig.bodyGroup.rotation.z) * Math.min(1, dt * 8);
+        rig.bodyGroup.rotation.x += (targetPitch - rig.bodyGroup.rotation.x) * Math.min(1, dt * 8);
+        rig.bodyGroup.position.y = Math.sin(now * 0.048) * 0.004 * (1 - speedNorm) + Math.sin(now * 0.02) * 0.003 * speedNorm;
+
+        if (!drag.active && speedAbs > 1.5) {
+          c.camOffsetYaw *= Math.exp(-dt * 2.4);
+          c.camOffsetPitch *= Math.exp(-dt * 2.4);
+        }
+
+        // --- 8) Cameras: speed-based FOV, drift-aware chase cam, collision shake
+        const fxDir = Math.sin(c.yaw);
+        const fzDir = Math.cos(c.yaw);
+        if (c.camMode === "hood") {
+          api.camera.position.set(c.pos.x + fxDir * 0.35, 1.2, c.pos.z + fzDir * 0.35);
+          api.camera.lookAt(c.pos.x + fxDir * 18, 1.1 + rig.bodyGroup.rotation.x * -4, c.pos.z + fzDir * 18);
+        } else {
+          const camYaw = c.yaw + c.camOffsetYaw;
+          const cfx = Math.sin(camYaw);
+          const cfz = Math.cos(camYaw);
+          const dynamicDist = 8.2 + speedNorm * 3.2;
+          const desiredCam = new THREE.Vector3(
+            c.pos.x - cfx * dynamicDist,
+            3.7 + c.camOffsetPitch * 4.5 + speedNorm * 0.5,
+            c.pos.z - cfz * dynamicDist,
+          );
+          const desiredLook = new THREE.Vector3(c.pos.x + fxDir * 5 + Math.sin(velAngle) * 1.5 * slip, 1.3, c.pos.z + fzDir * 5 + Math.cos(velAngle) * 1.5 * slip);
+          const lerpAmt = reducedMotionRef.current ? 1 : Math.min(1, dt * 7.5);
+          c.camPos.lerp(desiredCam, lerpAmt);
+          c.camLook.lerp(desiredLook, lerpAmt);
+          api.camera.position.copy(c.camPos);
+          api.camera.lookAt(c.camLook);
+        }
+
+        if (!reducedMotionRef.current) {
+          if (c.shake > 0.01) {
+            api.camera.position.x += (Math.random() - 0.5) * c.shake * 0.5;
+            api.camera.position.y += (Math.random() - 0.5) * c.shake * 0.4;
+            api.camera.position.z += (Math.random() - 0.5) * c.shake * 0.5;
+            c.shake *= Math.exp(-dt * 5.5);
+          }
+          const targetFov = c.baseFov + speedNorm * 15 + (boost && speedAbs > 22 ? 4 : 0);
+          if (Math.abs(api.camera.fov - targetFov) > 0.05) {
+            api.camera.fov += (targetFov - api.camera.fov) * Math.min(1, dt * 4);
+            api.camera.updateProjectionMatrix();
+          }
+        } else {
+          c.shake = 0;
+        }
+
+        if (now - c.lastTelemetryAt > 85) {
+          c.lastTelemetryAt = now;
+          onCarTelemetryRef.current?.({
+            speedKmh: Math.round(speedAbs * 3.6),
+            gear: speedAbs < 0.35 ? "P" : realFwd > 0 ? "D" : "R",
+            camMode: c.camMode,
+            rpm: c.rpm,
+            gearNum: realFwd > 0.35 ? gear : 0,
+            drifting: slip > 0.3,
+          });
+        }
+      } else if (humanRef.current.active) {
         const h = humanRef.current;
         let fwd = 0, str = 0;
         if (h.keys.has("KeyW") || h.keys.has("ArrowUp")) fwd += 1;
@@ -859,6 +1278,7 @@ export default function WorldScene({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       api.exitPlacementMode();
+      api.exitCarView();
       api.renderer.dispose();
     };
   }, [initScene]);

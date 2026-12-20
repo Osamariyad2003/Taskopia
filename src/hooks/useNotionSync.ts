@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { useNotionOAuth } from "./useNotionOAuth";
+import { useNotionPages } from "./useNotionPages";
 import type { Size, BuildCategory } from "../types";
 
 interface NotionTask {
@@ -36,6 +37,7 @@ export function useNotionSync() {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const { token, isConnected } = useNotionOAuth();
+  const { fetchAllPages } = useNotionPages();
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -48,7 +50,11 @@ export function useNotionSync() {
       const headers: Record<string, string> = {};
       if (token) headers["X-Notion-Token"] = token;
 
-      const resp = await fetch("/api/notion-sync", { headers });
+      const [resp, fetchedPages] = await Promise.all([
+        fetch("/api/notion-sync", { headers }),
+        fetchAllPages({ silent: true, maxPages: 12 }).catch(() => []),
+      ]);
+
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
         throw new Error(err.error || err.message || `Sync failed (${resp.status})`);
@@ -63,13 +69,6 @@ export function useNotionSync() {
         (t) => !state.syncedNotionIds.includes(t.id)
       );
 
-      if (newTasks.length === 0) {
-        toast("Notion sync complete — no new tasks", "ok");
-        dispatch({ type: "MARK_NOTION_SYNCED", ids: [] });
-        setSyncing(false);
-        return { synced: 0, total: data.count };
-      }
-
       for (const task of newTasks) {
         dispatch({
           type: "BUILD_TASK",
@@ -83,9 +82,23 @@ export function useNotionSync() {
       }
 
       dispatch({ type: "MARK_NOTION_SYNCED", ids: newTasks.map((t) => t.id) });
-      toast(`Synced ${newTasks.length} task${newTasks.length > 1 ? "s" : ""} from Notion`, "ok");
+
+      const pageCount = fetchedPages.length;
+      if (newTasks.length === 0 && pageCount === 0) {
+        toast("Notion sync complete — no new tasks or pages", "ok");
+      } else if (newTasks.length > 0 && pageCount > 0) {
+        toast(
+          `Synced ${newTasks.length} task${newTasks.length > 1 ? "s" : ""} & ${pageCount} page${pageCount > 1 ? "s" : ""} from Notion`,
+          "ok",
+        );
+      } else if (newTasks.length > 0) {
+        toast(`Synced ${newTasks.length} task${newTasks.length > 1 ? "s" : ""} from Notion`, "ok");
+      } else {
+        toast(`Synced ${pageCount} Notion page${pageCount > 1 ? "s" : ""} to Workspace`, "ok");
+      }
+
       setSyncing(false);
-      return { synced: newTasks.length, total: data.count };
+      return { synced: newTasks.length, total: data.count, pages: pageCount };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setLastError(msg);
@@ -93,7 +106,7 @@ export function useNotionSync() {
       setSyncing(false);
       return null;
     }
-  }, [syncing, state.syncedNotionIds, dispatch, toast]);
+  }, [syncing, token, state.syncedNotionIds, dispatch, toast, fetchAllPages]);
 
   return { sync, syncing, lastError, lastSyncAt: state.lastSyncAt, isConnected };
 }

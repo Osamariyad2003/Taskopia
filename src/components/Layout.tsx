@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { UserButton } from "@clerk/react";
 import { useStore, useBuildTask } from "../store";
 import { useToast } from "../ToastContext";
+import { usePhoneView } from "../PhoneViewContext";
 import { useNotionSync } from "../hooks/useNotionSync";
 import { getWorkspace, getLevel, getActiveCity } from "../utils";
 import { WORKSPACES, WORKSPACE_SECTIONS, CATEGORIES } from "../constants";
@@ -9,6 +11,7 @@ import { CATEGORY_INFO } from "../scene/cityBuilders";
 import BuildingCustomizer from "./BuildingCustomizer";
 import CommandPalette from "./CommandPalette";
 import CreateCityModal from "./CreateCityModal";
+import NotionPagePickerModal from "./NotionPagePickerModal";
 import type { BuildingBlueprint } from "../types";
 
 const SIDEBAR_KEY = "taskopia_sidebar_collapsed";
@@ -18,6 +21,8 @@ export default function Layout() {
   const buildTask = useBuildTask();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isPhoneView, isSmallScreen, phonePreview, togglePhonePreview, setPhonePreview } = usePhoneView();
   const { sync: notionSync, syncing: notionSyncing, isConnected: notionConnected } = useNotionSync();
 
   const ws = getWorkspace(state.workspace);
@@ -27,9 +32,6 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) === "1"; } catch { return false; }
   });
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia("(max-width: 820px)").matches : false,
-  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
   const [secPages, setSecPages] = useState(true);
@@ -38,19 +40,14 @@ export default function Layout() {
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [customizerBp, setCustomizerBp] = useState<BuildingBlueprint | null | "blank">(null);
   const [createCityOpen, setCreateCityOpen] = useState(false);
+  const [notionPickerOpen, setNotionPickerOpen] = useState(false);
 
-  const effectiveCollapsed = collapsed && !isMobile;
+  const effectiveCollapsed = collapsed && !isPhoneView;
+  const isCityRoute = location.pathname === "/city";
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 820px)");
-    const onChange = (e: MediaQueryListEvent) => {
-      setIsMobile(e.matches);
-      if (!e.matches) setMobileOpen(false);
-    };
-    setIsMobile(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+    if (!isPhoneView) setMobileOpen(false);
+  }, [isPhoneView]);
 
   useEffect(() => {
     try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch { /* ignore */ }
@@ -86,8 +83,21 @@ export default function Layout() {
   }, [state.built]);
 
   return (
-    <div className={`app-layout${effectiveCollapsed ? " sidebar-collapsed" : ""}`}>
-      {mobileOpen && <div className="notion-backdrop" onClick={() => setMobileOpen(false)} />}
+    <div className={`app-shell${phonePreview && !isSmallScreen ? " phone-shell-stage" : ""}`}>
+      {phonePreview && !isSmallScreen && (
+        <div className="phone-stage-bar">
+          <span className="phone-stage-badge">📱 Phone App View (390×844)</span>
+          <button
+            type="button"
+            className="phone-stage-exit"
+            onClick={() => setPhonePreview(false)}
+          >
+            Exit Phone View
+          </button>
+        </div>
+      )}
+      <div className={`app-layout${effectiveCollapsed ? " sidebar-collapsed" : ""}${isPhoneView ? " is-phone-app" : ""}`}>
+        {mobileOpen && <div className="notion-backdrop" onClick={() => setMobileOpen(false)} />}
 
       <aside className={`notion-sidebar${effectiveCollapsed ? " collapsed" : ""}${mobileOpen ? " mobile-open" : ""}`}>
         {/* Top Workspace Switcher */}
@@ -265,12 +275,22 @@ export default function Layout() {
           {/* Pages Section */}
           <div className="ns-section">
             {!effectiveCollapsed && (
-              <button type="button" className="ns-section-head" onClick={() => setSecPages((v) => !v)}>
-                <svg className={`ns-tree-arrow${secPages ? " open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-                <span>Workspace</span>
-              </button>
+              <div className="ns-section-row">
+                <button type="button" className="ns-section-head" onClick={() => setSecPages((v) => !v)}>
+                  <svg className={`ns-tree-arrow${secPages ? " open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                  <span>Workspace</span>
+                </button>
+                <button
+                  type="button"
+                  className="ns-section-add"
+                  onClick={() => { setMobileOpen(false); setNotionPickerOpen(true); }}
+                  title="Fetch page from Notion"
+                >
+                  +
+                </button>
+              </div>
             )}
 
             {(effectiveCollapsed || secPages) && (
@@ -327,6 +347,53 @@ export default function Layout() {
                   </svg>
                   {!effectiveCollapsed && <span>Analytics</span>}
                 </NavLink>
+
+                {/* Fetched Notion Pages under Workspace */}
+                {state.notionPages.length > 0 && !effectiveCollapsed && (
+                  <div className="ns-notion-divider" />
+                )}
+                {state.notionPages.map((page) => (
+                  <div key={page.id} className="ns-notion-page-row">
+                    <NavLink
+                      to={`/notion/${page.id}`}
+                      className={({ isActive }) => `ns-item ns-notion-item${isActive ? " active" : ""}`}
+                      onClick={() => setMobileOpen(false)}
+                      title={page.title || "Untitled Notion page"}
+                    >
+                      {page.iconType === "image" && page.icon ? (
+                        <img src={page.icon} alt="" className="ns-notion-icon-img" />
+                      ) : page.icon ? (
+                        <span className="ns-notion-icon-emoji">{page.icon}</span>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                          <polyline points="14 2 14 8 20 8" />
+                          <line x1="16" y1="13" x2="8" y2="13" />
+                          <line x1="16" y1="17" x2="8" y2="17" />
+                        </svg>
+                      )}
+                      {!effectiveCollapsed && (
+                        <span className="ns-tree-label">{page.title || "Untitled"}</span>
+                      )}
+                    </NavLink>
+                    {!effectiveCollapsed && (
+                      <button
+                        type="button"
+                        className="ns-tree-del"
+                        title="Remove from Workspace"
+                        onClick={() => {
+                          dispatch({ type: "REMOVE_NOTION_PAGE", id: page.id });
+                          if (location.pathname === `/notion/${page.id}`) {
+                            navigate("/");
+                          }
+                          toast(`Removed "${page.title || "Untitled"}"`, "warn");
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -434,13 +501,36 @@ export default function Layout() {
             )}
           </button>
 
+          {!isSmallScreen && (
+            <button
+              type="button"
+              className="ns-item"
+              onClick={() => {
+                setMobileOpen(false);
+                togglePhonePreview();
+              }}
+              title={phonePreview ? "Switch to Desktop View" : "Preview Phone App View"}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
+              {!effectiveCollapsed && (
+                <>
+                  <span>{phonePreview ? "Phone View: On" : "Phone View"}</span>
+                  <span className={`ns-pill-dot${phonePreview ? " on" : ""}`} />
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             className={`ns-item${notionSyncing ? " syncing" : ""}`}
             onClick={() => {
               setMobileOpen(false);
               if (notionConnected) notionSync();
-              else navigate("/settings");
+              else navigate("/settings#notion");
             }}
             disabled={notionSyncing}
             title={notionConnected ? "Sync from Notion" : "Connect to Notion"}
@@ -466,6 +556,11 @@ export default function Layout() {
             {!effectiveCollapsed && <span>Settings</span>}
           </NavLink>
 
+          <div className="ns-item ns-clerk-user" title="Account">
+            <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: { width: 28, height: 28 } } }} />
+            {!effectiveCollapsed && <span>Account</span>}
+          </div>
+
           <div className="ns-level-card" title={`Level ${lvl.lvl} ${lvl.name} · ${state.score.toLocaleString()} pts`}>
             <span className="ns-lvl-badge">Lv.{lvl.lvl}</span>
             {!effectiveCollapsed && (
@@ -479,53 +574,118 @@ export default function Layout() {
       </aside>
 
       <main className="main-content">
-        <header className="mobile-topbar">
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open sidebar"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="18" height="18">
-              <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
-
-          <div className="mobile-topbar-brand">
-            <span className="ns-ws-avatar" style={{ background: ws?.palette[2] || "#7ee0b1" }}>
-              {(activeCity?.name || ws?.city || "T").charAt(0).toUpperCase()}
-            </span>
-            <span className="mobile-topbar-title">{activeCity?.name || ws?.city || "Taskopia"}</span>
-            <span className="mobile-topbar-lvl">Lv.{lvl.lvl}</span>
-          </div>
-
-          <div className="mobile-topbar-actions">
+        {!isCityRoute && (
+          <header className="mobile-topbar">
             <button
               type="button"
-              className="mobile-icon-btn"
-              onClick={() => setCmdkOpen(true)}
-              aria-label="Search"
+              className="mobile-menu-btn"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open sidebar"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="17" height="17">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="18" height="18">
+                <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
               </svg>
             </button>
+
             <button
               type="button"
-              className="mobile-add-btn"
-              onClick={() => setCustomizerBp("blank")}
-              aria-label="New Building"
+              className="mobile-topbar-brand"
+              onClick={() => setMobileOpen(true)}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" width="15" height="15">
-                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Build</span>
+              <span className="ns-ws-avatar" style={{ background: ws?.palette[2] || "#7ee0b1" }}>
+                {(activeCity?.name || ws?.city || "T").charAt(0).toUpperCase()}
+              </span>
+              <span className="mobile-topbar-title">{activeCity?.name || ws?.city || "Taskopia"}</span>
+              <span className="mobile-topbar-lvl">Lv.{lvl.lvl}</span>
             </button>
-          </div>
-        </header>
-        <div className="main-content-body">
+
+            <div className="mobile-topbar-actions">
+              <button
+                type="button"
+                className="mobile-icon-btn"
+                onClick={() => setCmdkOpen(true)}
+                aria-label="Search"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="17" height="17">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="mobile-add-btn"
+                onClick={() => setCustomizerBp("blank")}
+                aria-label="New Building"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" width="15" height="15">
+                  <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Build</span>
+              </button>
+            </div>
+          </header>
+        )}
+        <div className={`main-content-body${isCityRoute && isPhoneView ? " city-fullbleed" : ""}`}>
           <Outlet />
         </div>
+
+        {/* Native-Style Mobile App Bottom Tab Bar */}
+        {isPhoneView && (
+          <nav className="mobile-tabbar" aria-label="Mobile navigation">
+            <NavLink to="/" end className={({ isActive }) => `mtab-item${isActive ? " active" : ""}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                <rect x="3" y="16" width="7" height="5" rx="1.5" />
+              </svg>
+              <span>Home</span>
+            </NavLink>
+
+            <NavLink to="/tasks" className={({ isActive }) => `mtab-item${isActive ? " active" : ""}`}>
+              <span className="mtab-icon-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+                </svg>
+                {openTodoCount > 0 && <em className="mtab-badge">{openTodoCount > 9 ? "9+" : openTodoCount}</em>}
+              </span>
+              <span>Tasks</span>
+            </NavLink>
+
+            <NavLink to="/city" className={({ isActive }) => `mtab-item forest-tab${isActive ? " active" : ""}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 01-1.5 1.5H4.5A1.5 1.5 0 013 20v-9.5z" />
+                <path d="M9 21.5V13h6v8.5" />
+              </svg>
+              <span>City 3D</span>
+            </NavLink>
+
+            <NavLink to="/focus" className={({ isActive }) => `mtab-item${isActive ? " active" : ""}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9.5" />
+                <polyline points="12 7 12 12 15.5 14" />
+              </svg>
+              <span>Focus</span>
+            </NavLink>
+
+            <button
+              type="button"
+              className={`mtab-item${mobileOpen || location.pathname.startsWith("/notion/") ? " active" : ""}`}
+              onClick={() => setMobileOpen(true)}
+            >
+              <span className="mtab-icon-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+                {state.notionPages.length > 0 && <em className="mtab-badge soft">{state.notionPages.length}</em>}
+              </span>
+              <span>Pages</span>
+            </button>
+          </nav>
+        )}
       </main>
 
       <CommandPalette
@@ -552,6 +712,9 @@ export default function Layout() {
       )}
 
       {createCityOpen && <CreateCityModal onClose={() => setCreateCityOpen(false)} />}
+
+      {notionPickerOpen && <NotionPagePickerModal onClose={() => setNotionPickerOpen(false)} />}
+      </div>
     </div>
   );
 }

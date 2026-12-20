@@ -76,10 +76,18 @@ function CommandPaletteModal({
       action: () => navigate("/city"),
     }));
 
-    const all = [...pages, ...actions, ...bps, ...todos, ...landmarks];
+    const notionPages = state.notionPages.map((p) => ({
+      id: `np-${p.id}`,
+      label: `${p.icon && p.iconType !== "image" ? p.icon + " " : ""}${p.title || "Untitled"}`,
+      sub: `Notion page · ${p.blocks.length} block${p.blocks.length === 1 ? "" : "s"}`,
+      kind: "Notion",
+      action: () => navigate(`/notion/${p.id}`),
+    }));
+
+    const all = [...pages, ...notionPages, ...actions, ...bps, ...todos, ...landmarks];
     if (!q) return all.slice(0, 12);
     return all.filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.kind.toLowerCase().includes(q)).slice(0, 14);
-  }, [query, navigate, onOpenCustomizer, dispatch, state.settings.night, state.blueprints, state.todos, state.built]);
+  }, [query, navigate, onOpenCustomizer, dispatch, state.settings.night, state.blueprints, state.todos, state.built, state.notionPages]);
 
   return (
     <div className="modal-backdrop cmdk-backdrop" onClick={onClose}>

@@ -13,9 +13,10 @@ interface Props {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   onCustomize?: (task: BuiltTask) => void;
+  onRelocate?: (task: BuiltTask) => void;
 }
 
-export default function RecentTasks({ sceneApi, selectedId, onSelect, onCustomize }: Props) {
+export default function RecentTasks({ sceneApi, selectedId, onSelect, onCustomize, onRelocate }: Props) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [internalSelected, setInternalSelected] = useState<string | null>(null);
@@ -95,7 +96,22 @@ export default function RecentTasks({ sceneApi, selectedId, onSelect, onCustomiz
                   )}
                 </span>
               </div>
-              <span className={`chip ${chipClass(b.size)}`}>{b.size}</span>
+              <div className="task-item-right">
+                {onRelocate && (
+                  <button
+                    type="button"
+                    className="ti-relocate-btn"
+                    title="Relocate this building to another plot"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRelocate(b);
+                    }}
+                  >
+                    📍
+                  </button>
+                )}
+                <span className={`chip ${chipClass(b.size)}`}>{b.size}</span>
+              </div>
             </div>
           ))}
         </div>

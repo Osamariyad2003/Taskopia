@@ -113,6 +113,7 @@ export function defaultState(): AppState {
         createdAt: Date.now(),
       },
     ],
+    notionPages: [],
     syncedNotionIds: [],
     lastSyncAt: null,
     createdAt: Date.now(),

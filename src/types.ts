@@ -97,6 +97,78 @@ export interface CityProfile {
   createdAt: number;
 }
 
+export interface NotionRichText {
+  plain_text: string;
+  href?: string | null;
+  annotations?: {
+    bold?: boolean;
+    italic?: boolean;
+    strikethrough?: boolean;
+    underline?: boolean;
+    code?: boolean;
+    color?: string;
+  };
+}
+
+export interface NotionPageProperty {
+  name: string;
+  type: string;
+  value: string;
+  color?: string;
+}
+
+export interface NotionDatabaseTable {
+  id: string;
+  title: string;
+  columns: string[];
+  rows: Array<{
+    id: string;
+    url?: string;
+    cells: Record<string, string>;
+  }>;
+}
+
+export interface NotionBlock {
+  id: string;
+  type: string;
+  isLocal?: boolean;
+  hasChildren?: boolean;
+  richText?: NotionRichText[];
+  caption?: NotionRichText[];
+  checked?: boolean;
+  color?: string;
+  icon?: string | null;
+  iconType?: "emoji" | "image" | null;
+  language?: string;
+  url?: string;
+  title?: string;
+  expression?: string;
+  tableWidth?: number;
+  hasColumnHeader?: boolean;
+  hasRowHeader?: boolean;
+  cells?: NotionRichText[][];
+  database?: NotionDatabaseTable;
+  children?: NotionBlock[];
+}
+
+export interface NotionPageItem {
+  id: string;
+  title: string;
+  icon?: string | null;
+  iconType?: "emoji" | "image" | null;
+  cover?: string | null;
+  url?: string;
+  parentType?: string;
+  parentId?: string | null;
+  createdTime?: string;
+  lastEditedTime?: string;
+  properties?: NotionPageProperty[];
+  blocks: NotionBlock[];
+  fetchedAt: number;
+  dirty?: boolean;
+  isLocalOnly?: boolean;
+}
+
 export interface AppState {
   schema_version: number;
   workspace: string | null;
@@ -112,6 +184,7 @@ export interface AppState {
   log: BuiltTask[];
   todos: TodoItem[];
   blueprints: BuildingBlueprint[];
+  notionPages: NotionPageItem[];
   syncedNotionIds: string[];
   lastSyncAt: number | null;
   createdAt: number;

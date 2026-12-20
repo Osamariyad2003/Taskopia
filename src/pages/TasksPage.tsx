@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useStore, useBuildTask } from "../store";
 import { useToast } from "../ToastContext";
+import { usePhoneView } from "../PhoneViewContext";
 import { getWorkspace, formatTime } from "../utils";
 import { SIZE_SCORE, SIZES, CATEGORIES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
@@ -21,12 +22,14 @@ export default function TasksPage() {
   const { state, dispatch } = useStore();
   const buildTask = useBuildTask();
   const toast = useToast();
+  const { isPhoneView } = usePhoneView();
   const ws = getWorkspace(state.workspace);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const initialCat = (searchParams.get("category") as FilterCategory) || "all";
   const [viewMode, setViewMode] = useState<ViewMode>("board");
+  const [mobileTab, setMobileTab] = useState<"todo" | "in_progress" | "done" | "all">("todo");
   const [filterSize, setFilterSize] = useState<FilterSize>("all");
   const [filterCategory, setFilterCategory] = useState<FilterCategory>(initialCat);
   const [sortKey, setSortKey] = useState<SortKey>("time");
@@ -147,6 +150,376 @@ export default function TasksPage() {
 
   const todoCol = filteredTodos.filter((t) => t.status === "todo");
   const progCol = filteredTodos.filter((t) => t.status === "in_progress");
+
+  if (isPhoneView) {
+    const showTodos = mobileTab === "todo" ? todoCol : mobileTab === "in_progress" ? progCol : mobileTab === "all" ? filteredTodos : [];
+    const showBuilt = mobileTab === "done" || mobileTab === "all" ? filteredBuilt : [];
+
+    return (
+      <div className="nm-tasks-page">
+        {/* Notion Mobile Minimal Header */}
+        <div className="nm-head">
+          <div className="nm-title-row">
+            <span className="nm-page-emoji">✅</span>
+            <div>
+              <h1>Tasks</h1>
+              <p className="nm-sub">
+                {filteredTodos.length} open · {state.taskCount} built in city
+              </p>
+            </div>
+          </div>
+
+          <div className="nm-search-bar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="15" height="15">
+              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search tasks..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button type="button" className="nm-clear" onClick={() => setSearch("")} aria-label="Clear search">
+                ×
+              </button>
+            )}
+          </div>
+
+          {/* Notion-style Status Segmented Tabs */}
+          <div className="nm-status-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "todo"}
+              className={`nm-tab${mobileTab === "todo" ? " active" : ""}`}
+              onClick={() => setMobileTab("todo")}
+            >
+              <span className="kanban-dot todo" />
+              <span>To Do</span>
+              <small>{todoCol.length}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "in_progress"}
+              className={`nm-tab${mobileTab === "in_progress" ? " active" : ""}`}
+              onClick={() => setMobileTab("in_progress")}
+            >
+              <span className="kanban-dot prog" />
+              <span>Active</span>
+              <small>{progCol.length}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "done"}
+              className={`nm-tab${mobileTab === "done" ? " active" : ""}`}
+              onClick={() => setMobileTab("done")}
+            >
+              <span className="kanban-dot done" />
+              <span>Built</span>
+              <small>{filteredBuilt.length}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "all"}
+              className={`nm-tab${mobileTab === "all" ? " active" : ""}`}
+              onClick={() => setMobileTab("all")}
+            >
+              <span>All</span>
+              <small>{filteredTodos.length + filteredBuilt.length}</small>
+            </button>
+          </div>
+
+          {/* Horizontal District Filter Pills */}
+          <div className="nm-cat-strip">
+            <button
+              type="button"
+              className={`nm-cat-pill${filterCategory === "all" ? " active" : ""}`}
+              onClick={() => { setFilterCategory("all"); setSearchParams({}); }}
+            >
+              All
+            </button>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`nm-cat-pill${filterCategory === c ? " active" : ""}`}
+                onClick={() => { setFilterCategory(c); setSearchParams({ category: c }); }}
+              >
+                <span>{CATEGORY_INFO[c].icon}</span>
+                <span>{CATEGORY_INFO[c].label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Notion Mobile Task List */}
+        <div className="nm-list">
+          {showTodos.length === 0 && showBuilt.length === 0 && (
+            <div className="nm-empty">
+              <div className="nm-empty-icon">{mobileTab === "done" ? "🏙️" : "📝"}</div>
+              <strong>{mobileTab === "done" ? "No built landmarks yet" : "No tasks here"}</strong>
+              <p>Tap the + button below to add a task or build directly in your city.</p>
+            </div>
+          )}
+
+          {showTodos.map((t) => {
+            const subDone = (t.subtasks || []).filter((s) => s.done).length;
+            const subTotal = (t.subtasks || []).length;
+            return (
+              <div
+                key={t.id}
+                className="nm-row"
+                onClick={() => setOpenTask({ kind: "todo", id: t.id })}
+              >
+                <button
+                  type="button"
+                  className="nm-check"
+                  aria-label={`Complete "${t.text}" and build landmark`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveTodo(t.id, "done");
+                  }}
+                />
+                <div className="nm-row-body">
+                  <div className="nm-row-title">{t.text}</div>
+                  <div className="nm-row-meta">
+                    <span className="nm-meta-cat">
+                      {CATEGORY_INFO[t.category]?.icon} {CATEGORY_INFO[t.category]?.label}
+                    </span>
+                    <span className={`prio-badge ${t.priority}`}>{t.priority}</span>
+                    <span className={`chip ${chipClass(t.size)}`}>{t.size}</span>
+                    {subTotal > 0 && <span className="kc-notion-pill">☑ {subDone}/{subTotal}</span>}
+                    {t.dueDate && <span className="kc-notion-pill">📅 {t.dueDate}</span>}
+                  </div>
+                </div>
+                <div className="nm-row-right" onClick={(e) => e.stopPropagation()}>
+                  {t.status === "todo" ? (
+                    <button
+                      type="button"
+                      className="nm-mini-btn"
+                      onClick={() => moveTodo(t.id, "in_progress")}
+                    >
+                      Start
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="nm-mini-btn accent"
+                      onClick={() => moveTodo(t.id, "done")}
+                    >
+                      Build
+                    </button>
+                  )}
+                  <span className="nm-chev" aria-hidden="true">›</span>
+                </div>
+              </div>
+            );
+          })}
+
+          {mobileTab === "all" && showTodos.length > 0 && showBuilt.length > 0 && (
+            <div className="nm-section-sep">Built in 3D City ({showBuilt.length})</div>
+          )}
+
+          {showBuilt.map((b) => (
+            <div
+              key={b.id}
+              className="nm-row built"
+              onClick={() => setOpenTask({ kind: "built", id: b.id })}
+            >
+              <span className="nm-check checked" aria-hidden="true">✓</span>
+              <div className="nm-row-body">
+                <div className="nm-row-title">{b.text}</div>
+                <div className="nm-row-meta">
+                  <span className="nm-meta-cat">
+                    {CATEGORY_INFO[b.category || "office"]?.icon} {CATEGORY_INFO[b.category || "office"]?.label}
+                  </span>
+                  <span className="td-score">+{SIZE_SCORE[b.size]}</span>
+                  <span className="td-time">{formatTime(b.t)}</span>
+                </div>
+              </div>
+              <div className="nm-row-right" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="nm-mini-btn accent"
+                  onClick={() => navigate(`/city?select=${encodeURIComponent(b.id)}`)}
+                >
+                  3D →
+                </button>
+                <span className="nm-chev" aria-hidden="true">›</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Notion Mobile Floating New Task Button */}
+        <button
+          type="button"
+          className="nm-fab"
+          onClick={() => setShowAdd(true)}
+          aria-label="New Task"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" width="20" height="20">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>New Task</span>
+        </button>
+
+        {/* Notion Mobile Bottom Sheet Composer */}
+        {showAdd && (
+          <div className="msheet-backdrop" onClick={(e) => e.target === e.currentTarget && setShowAdd(false)}>
+            <form className="msheet" onSubmit={handleAdd}>
+              <div className="msheet-handle" />
+              <div className="msheet-head">
+                <h3>{addMode === "todo" ? "New Task" : "Build Landmark"}</h3>
+                <button type="button" className="icon-btn-sm" onClick={() => setShowAdd(false)}>×</button>
+              </div>
+
+              <div className="do-seg" style={{ alignSelf: "flex-start" }}>
+                <button type="button" className={addMode === "todo" ? "active" : ""} onClick={() => setAddMode("todo")}>
+                  Plan To-Do
+                </button>
+                <button type="button" className={addMode === "build" ? "active" : ""} onClick={() => setAddMode("build")}>
+                  Build Now
+                </button>
+              </div>
+
+              <input
+                className="input"
+                placeholder="What do you want to accomplish?"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                autoFocus
+              />
+
+              <div className="nm-cat-strip">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`nm-cat-pill${newCat === c ? " active" : ""}`}
+                    onClick={() => setNewCat(c)}
+                  >
+                    <span>{CATEGORY_INFO[c].icon}</span>
+                    <span>{CATEGORY_INFO[c].label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="msheet-grid-2">
+                <select className="select" value={newSize} onChange={(e) => setNewSize(e.target.value as Size)}>
+                  {SIZES.map((s) => (
+                    <option key={s} value={s}>Size: {s}</option>
+                  ))}
+                </select>
+                {addMode === "todo" ? (
+                  <select className="select" value={newPriority} onChange={(e) => setNewPriority(e.target.value as TodoPriority)}>
+                    <option value="low">Priority: Low</option>
+                    <option value="medium">Priority: Medium</option>
+                    <option value="high">Priority: High</option>
+                  </select>
+                ) : (
+                  <button
+                    type="button"
+                    className={`ghost${newCustom ? " has-custom" : ""}`}
+                    onClick={() => setCustomizeNewOpen(true)}
+                  >
+                    {newCustom ? "Custom 3D ✓" : "Style 3D"}
+                  </button>
+                )}
+              </div>
+
+              <button type="submit" className="build-btn" style={{ width: "100%" }}>
+                {addMode === "todo" ? "Add Task" : "Build in 3D City"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {customizeNewOpen && (
+          <BuildingCustomizer
+            title="Design Task Building"
+            submitLabel="Apply Design"
+            initialText={newName}
+            initialSize={newSize}
+            initialCategory={newCat}
+            initialCustom={newCustom}
+            onClose={() => setCustomizeNewOpen(false)}
+            onApply={(res) => {
+              setNewName(res.text);
+              setNewSize(res.size);
+              setNewCat(res.category);
+              setNewCustom(res.custom);
+              setCustomizeNewOpen(false);
+            }}
+          />
+        )}
+
+        {editingTodo && (
+          <BuildingCustomizer
+            title={`Design Building: ${editingTodo.text}`}
+            submitLabel="Save Planned Design"
+            initialText={editingTodo.text}
+            initialSize={editingTodo.size}
+            initialCategory={editingTodo.category}
+            initialCustom={editingTodo.custom}
+            onClose={() => setEditingTodo(null)}
+            onApply={(res) => {
+              dispatch({
+                type: "UPDATE_TODO",
+                id: editingTodo.id,
+                patch: { text: res.text, size: res.size, category: res.category, custom: res.custom },
+              });
+              toast("Planned task building updated", "ok");
+              setEditingTodo(null);
+            }}
+          />
+        )}
+
+        {editingBuilt && (
+          <BuildingCustomizer
+            title={`Customize: ${editingBuilt.text}`}
+            submitLabel="Save Building Changes"
+            initialText={editingBuilt.text}
+            initialSize={editingBuilt.size}
+            initialCategory={editingBuilt.category || "office"}
+            initialCustom={editingBuilt.custom}
+            seed={editingBuilt.seed}
+            onClose={() => setEditingBuilt(null)}
+            onApply={(res) => {
+              dispatch({
+                type: "UPDATE_TASK",
+                id: editingBuilt.id,
+                patch: { text: res.text, size: res.size, category: res.category, custom: res.custom },
+              });
+              toast("Building updated in 3D city", "ok");
+              setEditingBuilt(null);
+            }}
+          />
+        )}
+
+        {openTask && (
+          <NotionTaskDrawer
+            target={openTask}
+            onChangeTarget={setOpenTask}
+            onClose={() => setOpenTask(null)}
+            onCustomizeBuilding={(res) => {
+              setOpenTask(null);
+              if (res.kind === "todo") setEditingTodo(res.item);
+              else setEditingBuilt(res.item);
+            }}
+            onOpenInCity={(builtId) => {
+              setOpenTask(null);
+              navigate(`/city?select=${builtId}`);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="tasks-page">

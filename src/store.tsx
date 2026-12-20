@@ -11,6 +11,7 @@ import type {
   TodoPriority,
   TodoStatus,
   BuildingBlueprint,
+  NotionPageItem,
 } from "./types";
 import { STORAGE_KEY, SCHEMA_VERSION, SIZE_SCORE, SIZE_CO2 } from "./constants";
 import { defaultState, getLevel, getSeason, getWorkspace, rand } from "./utils";
@@ -25,6 +26,7 @@ type Action =
   | { type: "DELETE_CITY"; id: string }
   | { type: "BUILD_TASK"; text: string; size: Size; category?: BuildCategory; custom?: BuildingCustom; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[]; priority?: TodoPriority; seed?: number; notionId?: string; source?: "manual" | "notion" | "focus"; completedAt?: number; x?: number; z?: number }
   | { type: "UPDATE_TASK"; id: string; patch: { text?: string; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[]; priority?: TodoPriority; size?: Size; category?: BuildCategory; custom?: BuildingCustom } }
+  | { type: "RELOCATE_TASK"; id: string; x: number; z: number }
   | { type: "REMOVE_TASK"; id: string }
   | { type: "ADD_TODO"; text: string; size: Size; category: BuildCategory; priority?: TodoPriority; custom?: BuildingCustom; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[] }
   | { type: "UPDATE_TODO"; id: string; patch: Partial<Pick<TodoItem, "text" | "status" | "priority" | "size" | "category" | "custom" | "notes" | "dueDate" | "tags" | "subtasks">> }
@@ -37,7 +39,10 @@ type Action =
   | { type: "RESET" }
   | { type: "IMPORT"; state: AppState }
   | { type: "ADD_FOCUS_SESSION"; duration: number; size: Size; health: number }
-  | { type: "MARK_NOTION_SYNCED"; ids: string[] };
+  | { type: "MARK_NOTION_SYNCED"; ids: string[] }
+  | { type: "UPSERT_NOTION_PAGE"; page: NotionPageItem }
+  | { type: "UPSERT_NOTION_PAGES"; pages: NotionPageItem[] }
+  | { type: "REMOVE_NOTION_PAGE"; id: string };
 
 function createCityProfile(workspaceId: string, name?: string, existingCount = 0): CityProfile {
   const ws = getWorkspace(workspaceId);
@@ -110,6 +115,7 @@ function hydrateMultiCity(rawState: AppState): AppState {
     ...rawState,
     todos: Array.isArray(rawState.todos) ? rawState.todos : def.todos,
     blueprints: Array.isArray(rawState.blueprints) ? rawState.blueprints : def.blueprints,
+    notionPages: Array.isArray(rawState.notionPages) ? rawState.notionPages : def.notionPages,
     dailyGoal: typeof rawState.dailyGoal === "number" ? rawState.dailyGoal : def.dailyGoal,
     settings: { ...def.settings, ...(rawState.settings || {}) },
     focusSessions: Array.isArray(rawState.focusSessions) ? rawState.focusSessions : def.focusSessions,
@@ -321,6 +327,15 @@ function reducer(state: AppState, action: Action): AppState {
       });
     }
 
+    case "RELOCATE_TASK": {
+      const existing = state.built.find((b) => b.id === action.id);
+      if (!existing) return state;
+      const moved: BuiltTask = { ...existing, x: action.x, z: action.z };
+      const nextBuilt = state.built.map((b) => (b.id === action.id ? moved : b));
+      const nextLog = state.log.map((b) => (b.id === action.id ? moved : b));
+      return syncCurrentCity({ ...state, built: nextBuilt, log: nextLog });
+    }
+
     case "REMOVE_TASK": {
       const idx = state.built.findIndex((b) => b.id === action.id);
       if (idx < 0) return state;
@@ -431,6 +446,56 @@ function reducer(state: AppState, action: Action): AppState {
         ...state,
         syncedNotionIds: [...new Set([...state.syncedNotionIds, ...action.ids])],
         lastSyncAt: Date.now(),
+      };
+    }
+
+    case "UPSERT_NOTION_PAGE": {
+      const idx = state.notionPages.findIndex((p) => p.id === action.page.id);
+      if (idx >= 0) {
+        const next = state.notionPages.map((p, i) => (i === idx ? action.page : p));
+        return { ...state, notionPages: next };
+      }
+      return { ...state, notionPages: [action.page, ...state.notionPages] };
+    }
+
+    case "UPSERT_NOTION_PAGES": {
+      if (!action.pages.length) return state;
+      const byId = new Map<string, NotionPageItem>();
+      for (const existing of state.notionPages) {
+        byId.set(existing.id, existing);
+      }
+      for (const incoming of action.pages) {
+        const prev = byId.get(incoming.id);
+        if (prev && incoming.blocks.length === 0 && prev.blocks.length > 0 && !incoming.fetchedAt) {
+          byId.set(incoming.id, { ...prev, ...incoming, blocks: prev.blocks, fetchedAt: prev.fetchedAt });
+        } else {
+          byId.set(incoming.id, incoming);
+        }
+      }
+      // Preserve incoming order for newly added pages while keeping existing ones
+      const ordered: NotionPageItem[] = [];
+      const seen = new Set<string>();
+      for (const incoming of action.pages) {
+        const item = byId.get(incoming.id);
+        if (item && !seen.has(item.id)) {
+          ordered.push(item);
+          seen.add(item.id);
+        }
+      }
+      for (const existing of state.notionPages) {
+        const item = byId.get(existing.id);
+        if (item && !seen.has(item.id)) {
+          ordered.push(item);
+          seen.add(item.id);
+        }
+      }
+      return { ...state, notionPages: ordered };
+    }
+
+    case "REMOVE_NOTION_PAGE": {
+      return {
+        ...state,
+        notionPages: state.notionPages.filter((p) => p.id !== action.id),
       };
     }
 

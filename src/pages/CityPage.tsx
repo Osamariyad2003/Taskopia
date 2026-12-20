@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
+import { usePhoneView } from "../PhoneViewContext";
 import { getWorkspace, getActiveCity, formatTime } from "../utils";
 import { SIZE_SCORE, SIZE_CO2 } from "../constants";
-import WorldScene, { useSceneAPI, panCameraTo } from "../scene/WorldScene";
+import WorldScene, { useSceneAPI, panCameraTo, type CarTelemetry } from "../scene/WorldScene";
+import { CAR_COLORS } from "../scene/playerCar";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
 import { CITY_SECTIONS, getSectionCenter, getSectionForCategory, type CitySection } from "../scene/cityGrid";
 import BuildForm from "../components/BuildForm";
@@ -19,19 +21,27 @@ import type { BuiltTask } from "../types";
 export default function CityPage() {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const { isPhoneView } = usePhoneView();
+  const navigate = useNavigate();
   const sceneApi = useSceneAPI();
   const [levelUpShow, setLevelUpShow] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingTask, setEditingTask] = useState<BuiltTask | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
   const [humanView, setHumanView] = useState(false);
+  const [carView, setCarView] = useState(false);
+  const [carColorIdx, setCarColorIdx] = useState(0);
+  const [carTelemetry, setCarTelemetry] = useState<CarTelemetry>({ speedKmh: 0, gear: "P", camMode: "chase" });
   const [showLabels, setShowLabels] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [forestBuildOpen, setForestBuildOpen] = useState(false);
+  const [forestControlsOpen, setForestControlsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<CitySection["id"] | "all">("all");
   const [createCityOpen, setCreateCityOpen] = useState(false);
   const [hoveredInfo, setHoveredInfo] = useState<{ task: BuiltTask; x: number; y: number } | null>(null);
   const [editingDetails, setEditingDetails] = useState<{ id: string; text: string; notes: string } | null>(null);
   const [notionTarget, setNotionTarget] = useState<NotionDrawerTarget | null>(null);
+  const [relocatingTask, setRelocatingTask] = useState<BuiltTask | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const prevLevel = useRef(state.level);
 
@@ -39,11 +49,29 @@ export default function CityPage() {
     const selParam = searchParams.get("select");
     if (!selParam) return;
     const found = state.built.find((b) => b.id === selParam);
-    if (found) {
-      setSelectedId(found.id);
-      if (sceneApi.current) panCameraTo(sceneApi.current, found.x, found.z, state.settings.reducedMotion);
-      setSearchParams({}, { replace: true });
-    }
+    if (!found) return;
+
+    setSelectedId(found.id);
+    let cancelled = false;
+    let tries = 0;
+
+    const tryPan = () => {
+      if (cancelled) return;
+      if (sceneApi.current) {
+        panCameraTo(sceneApi.current, found.x, found.z, state.settings.reducedMotion);
+        setSearchParams({}, { replace: true });
+      } else if (tries < 20) {
+        tries += 1;
+        requestAnimationFrame(tryPan);
+      } else {
+        setSearchParams({}, { replace: true });
+      }
+    };
+
+    tryPan();
+    return () => {
+      cancelled = true;
+    };
   }, [searchParams, setSearchParams, state.built, sceneApi, state.settings.reducedMotion]);
 
   useEffect(() => {
@@ -54,16 +82,65 @@ export default function CityPage() {
   }, [state.level]);
 
   useEffect(() => {
-    if (!humanView) return;
+    if (!humanView && !carView) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        sceneApi.current?.exitHumanView();
-        setHumanView(false);
+        if (carView) {
+          sceneApi.current?.exitCarView();
+          setCarView(false);
+        }
+        if (humanView) {
+          sceneApi.current?.exitHumanView();
+          setHumanView(false);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [humanView, sceneApi]);
+  }, [humanView, carView, sceneApi]);
+
+  useEffect(() => {
+    if (!relocatingTask) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        sceneApi.current?.exitPlacementMode();
+        setRelocatingTask(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [relocatingTask, sceneApi]);
+
+  function startRelocate(task: BuiltTask) {
+    const api = sceneApi.current;
+    if (!api) return;
+    if (carView) {
+      api.exitCarView();
+      setCarView(false);
+    }
+    if (humanView) {
+      api.exitHumanView();
+      setHumanView(false);
+    }
+    setMobilePanelOpen(false);
+    setEditingDetails(null);
+    setRelocatingTask(task);
+    api.enterPlacementMode(
+      (x, z) => {
+        dispatch({ type: "RELOCATE_TASK", id: task.id, x, z });
+        setRelocatingTask(null);
+        setSelectedId(task.id);
+        toast(`Relocated "${task.text}" to new plot`, "ok");
+        panCameraTo(api, x, z, state.settings.reducedMotion);
+      },
+      { excludeId: task.id, size: task.size },
+    );
+  }
+
+  function cancelRelocate() {
+    sceneApi.current?.exitPlacementMode();
+    setRelocatingTask(null);
+  }
 
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
@@ -71,6 +148,9 @@ export default function CityPage() {
   const selectedIdx = selectedId ? orderedBuilt.findIndex((b) => b.id === selectedId) : -1;
   const selectedTask = selectedIdx >= 0 ? orderedBuilt[selectedIdx] : null;
   const selectedSection = selectedTask ? getSectionForCategory(selectedTask.category || "office") : null;
+  const selectedNotionPage = selectedTask?.notionId
+    ? state.notionPages.find((p) => p.id === selectedTask.notionId) || null
+    : null;
   const isEditingSelected = Boolean(selectedTask && editingDetails && editingDetails.id === selectedTask.id);
 
   function stepSelectedBuilding(delta: -1 | 1) {
@@ -89,6 +169,10 @@ export default function CityPage() {
   function applyPreset(preset: "iso" | "top" | "street" | "reset") {
     const api = sceneApi.current;
     if (!api) return;
+    if (carView) {
+      api.exitCarView();
+      setCarView(false);
+    }
     if (humanView) {
       api.exitHumanView();
       setHumanView(false);
@@ -112,6 +196,10 @@ export default function CityPage() {
   function toggleHumanView(startX?: number, startZ?: number) {
     const api = sceneApi.current;
     if (!api) return;
+    if (carView) {
+      api.exitCarView();
+      setCarView(false);
+    }
     if (humanView && startX === undefined) {
       api.exitHumanView();
       setHumanView(false);
@@ -120,6 +208,38 @@ export default function CityPage() {
       setHumanView(true);
       toast("Human View: WASD / Arrows to walk, drag to look, Esc to exit", "ok");
     }
+  }
+
+  function toggleCarView(startX?: number, startZ?: number) {
+    const api = sceneApi.current;
+    if (!api) return;
+    if (carView && startX === undefined) {
+      api.exitCarView();
+      setCarView(false);
+      return;
+    }
+    if (humanView) {
+      api.exitHumanView();
+      setHumanView(false);
+    }
+    setSelectedId(null);
+    setMobilePanelOpen(false);
+    setForestControlsOpen(false);
+    setForestBuildOpen(false);
+    api.enterCarView(startX, startZ, CAR_COLORS[carColorIdx].hex);
+    setCarView(true);
+    toast("Car View: WASD / Arrows to drive · Shift Turbo · C Camera · Esc Exit", "ok");
+  }
+
+  function cycleCarColor() {
+    const nextIdx = (carColorIdx + 1) % CAR_COLORS.length;
+    setCarColorIdx(nextIdx);
+    sceneApi.current?.setCarColor(CAR_COLORS[nextIdx].hex);
+  }
+
+  function toggleCarCamera() {
+    const nextMode = carTelemetry.camMode === "chase" ? "hood" : "chase";
+    sceneApi.current?.setCarCameraMode(nextMode);
   }
 
   function toggleLabels() {
@@ -215,24 +335,51 @@ export default function CityPage() {
           selectedId={selectedId}
           onSelect={(id) => { setSelectedId(id); setMobilePanelOpen(false); }}
           onCustomize={(task) => { setEditingTask(task); setMobilePanelOpen(false); }}
+          onRelocate={(task) => startRelocate(task)}
         />
       </div>
 
-      <div className="dash-canvas">
+      <div className={`dash-canvas${selectedTask && !relocatingTask ? " has-inspector" : ""}`}>
         <WorldScene
           apiRef={sceneApi}
           onSelectBuilding={(task) => {
+            if (relocatingTask || carView) return;
             setEditingDetails(null);
             handleSelectFromScene(task);
           }}
           onHoverBuilding={setHoveredInfo}
+          onCarTelemetry={setCarTelemetry}
         />
+
+        {relocatingTask && (
+          <div className="relocate-banner glass" role="status" aria-live="polite">
+            <span className="relocate-banner-text">
+              📍 Relocating <strong>{relocatingTask.text}</strong> — Click any glowing plot to move it
+            </span>
+            <div className="relocate-banner-actions">
+              <button
+                type="button"
+                className="build-btn relocate-btn"
+                onClick={() => sceneApi.current?.placeAtNearest()}
+              >
+                Place Nearest
+              </button>
+              <button
+                type="button"
+                className="ghost relocate-btn"
+                onClick={cancelRelocate}
+              >
+                Cancel (Esc)
+              </button>
+            </div>
+          </div>
+        )}
 
         {hoveredInfo && hoveredInfo.task.id !== selectedId && (
           <div
             className="city-hover-tip glass"
             style={{
-              left: Math.max(12, Math.min(hoveredInfo.x + 14, 520)),
+              left: Math.max(12, Math.min(hoveredInfo.x + 14, (typeof window !== "undefined" ? window.innerWidth : 800) - 276)),
               top: Math.max(88, hoveredInfo.y - 44),
             }}
           >
@@ -246,13 +393,61 @@ export default function CityPage() {
           </div>
         )}
 
-        {/* Top overlay: Section Jump + Inspector + Quick Controls */}
-        <div className="city-top-overlay">
-          <div className="city-top-left">
-            <div className="city-section-bar glass" role="group" aria-label="City sections">
+        {/* Top overlay: Forest Mobile HUD vs Desktop Controls */}
+        {isPhoneView ? (
+          <div className="forest-top-hud">
+            <div className="forest-top-row">
               <button
                 type="button"
-                className={`city-pill-btn${activeSection === "all" ? " active" : ""}`}
+                className="forest-city-pill"
+                onClick={() => setMobilePanelOpen(true)}
+                title="Open cities & buildings"
+              >
+                <span className="forest-dot" style={{ background: ws?.palette[2] || "#10b981" }} />
+                <strong>{activeCity?.name || ws?.city || "My City"}</strong>
+                <span className="forest-pill-count">{state.built.length}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" width="13" height="13">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              <div className="forest-top-icons">
+                <button
+                  type="button"
+                  className="forest-circle-btn"
+                  onClick={() => dispatch({ type: "SET_SETTING", key: "night", value: !state.settings.night })}
+                  title="Toggle Day / Night"
+                  aria-label="Toggle Day or Night"
+                >
+                  {state.settings.night ? "☀️" : "🌙"}
+                </button>
+                <button
+                  type="button"
+                  className={`forest-circle-btn${forestControlsOpen ? " active" : ""}`}
+                  onClick={() => setForestControlsOpen((v) => !v)}
+                  title="View & Camera Controls"
+                  aria-label="View Controls"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="17" height="17">
+                    <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                    <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                    <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="forest-stats-strip">
+              <span className="forest-stat-chip">Lv.{state.level}</span>
+              <span className="forest-stat-chip accent">⚡ {state.score.toLocaleString()} pts</span>
+              <span className="forest-stat-chip">🌱 {state.co2}g CO₂</span>
+            </div>
+
+            <div className="forest-district-strip" role="group" aria-label="City districts">
+              <button
+                type="button"
+                className={`forest-dist-pill${activeSection === "all" ? " active" : ""}`}
                 onClick={() => jumpToSection("all")}
               >
                 All City
@@ -263,329 +458,650 @@ export default function CityPage() {
                   <button
                     key={sec.id}
                     type="button"
-                    className={`city-pill-btn${activeSection === sec.id ? " active" : ""}`}
+                    className={`forest-dist-pill${activeSection === sec.id ? " active" : ""}`}
                     onClick={() => jumpToSection(sec.id)}
-                    title={`${sec.label}: ${sec.subtitle}`}
                   >
                     {sec.label}
-                    {secCount > 0 && <span className="city-sec-count">{secCount}</span>}
+                    {secCount > 0 && <small>{secCount}</small>}
                   </button>
                 );
               })}
             </div>
-
-            {selectedTask && ws && (
-              <div className="scene-inspector glass">
-                <div className="si-head">
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <span className="si-cat">
-                      {CATEGORY_INFO[selectedTask.category || "office"]?.icon}{" "}
-                      {selectedSection?.label || "City"} ·{" "}
-                      {selectedTask.category === "office"
-                        ? ws.objects[selectedTask.size]
-                        : CATEGORY_INFO[selectedTask.category || "office"]?.label}
-                    </span>
-                    {!isEditingSelected && <h3>{selectedTask.text}</h3>}
-                  </div>
-                  <div className="si-head-btns">
-                    {state.built.length > 1 && (
-                      <div className="si-nav">
-                        <button
-                          type="button"
-                          className="icon-btn-sm"
-                          onClick={() => stepSelectedBuilding(-1)}
-                          title="Previous building task"
-                        >
-                          ‹
-                        </button>
-                        <span className="si-nav-pos">
-                          {selectedIdx + 1}/{state.built.length}
-                        </span>
-                        <button
-                          type="button"
-                          className="icon-btn-sm"
-                          onClick={() => stepSelectedBuilding(1)}
-                          title="Next building task"
-                        >
-                          ›
-                        </button>
-                      </div>
-                    )}
+          </div>
+        ) : (
+          <div className="city-top-overlay">
+            <div className="city-top-left">
+              <div className="city-section-bar glass" role="group" aria-label="City sections">
+                <button
+                  type="button"
+                  className={`city-pill-btn${activeSection === "all" ? " active" : ""}`}
+                  onClick={() => jumpToSection("all")}
+                >
+                  All City
+                </button>
+                {CITY_SECTIONS.map((sec) => {
+                  const secCount = state.built.filter((b) => sec.categories.includes(b.category || "office")).length;
+                  return (
                     <button
+                      key={sec.id}
                       type="button"
-                      className="icon-btn-sm"
-                      onClick={() => {
-                        setSelectedId(null);
-                        setEditingDetails(null);
-                      }}
-                      title="Close"
+                      className={`city-pill-btn${activeSection === sec.id ? " active" : ""}`}
+                      onClick={() => jumpToSection(sec.id)}
+                      title={`${sec.label}: ${sec.subtitle}`}
                     >
-                      ×
+                      {sec.label}
+                      {secCount > 0 && <span className="city-sec-count">{secCount}</span>}
                     </button>
-                  </div>
-                </div>
+                  );
+                })}
+              </div>
 
-                {isEditingSelected && editingDetails ? (
-                  <form
-                    className="si-edit-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!editingDetails.text.trim()) return;
-                      dispatch({
-                        type: "UPDATE_TASK",
-                        id: selectedTask.id,
-                        patch: { text: editingDetails.text.trim(), notes: editingDetails.notes },
-                      });
-                      setEditingDetails(null);
-                      toast("Task details saved", "ok");
-                    }}
-                  >
-                    <input
-                      className="input"
-                      style={{ height: 36, fontSize: 13 }}
-                      value={editingDetails.text}
-                      onChange={(e) => setEditingDetails({ ...editingDetails, text: e.target.value })}
-                      placeholder="Task title"
-                      maxLength={80}
-                      autoFocus
-                    />
-                    <textarea
-                      className="input si-notes-input"
-                      value={editingDetails.notes}
-                      onChange={(e) => setEditingDetails({ ...editingDetails, notes: e.target.value })}
-                      placeholder="Add task details, summary, or notes..."
-                      rows={3}
-                      maxLength={500}
-                    />
-                    <div className="si-edit-actions">
-                      <button type="submit" className="build-btn" style={{ height: 32, padding: "0 12px", fontSize: 12 }}>
-                        Save Details
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost"
-                        style={{ height: 32, padding: "0 10px", fontSize: 12 }}
-                        onClick={() => setEditingDetails(null)}
-                      >
-                        Cancel
-                      </button>
+              {selectedTask && !relocatingTask && ws && (
+                <div className="scene-inspector glass">
+                  <div className="si-head">
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <span className="si-cat">
+                        {CATEGORY_INFO[selectedTask.category || "office"]?.icon}{" "}
+                        {selectedSection?.label || "City"} ·{" "}
+                        {selectedTask.category === "office"
+                          ? ws.objects[selectedTask.size]
+                          : CATEGORY_INFO[selectedTask.category || "office"]?.label}
+                      </span>
+                      {!isEditingSelected && <h3>{selectedTask.text}</h3>}
                     </div>
-                  </form>
-                ) : (
-                  <>
-                    <div className="si-badges">
-                      <span className={`chip ${selectedTask.size[0]}`}>{selectedTask.size}</span>
-                      {selectedTask.priority && (
-                        <span className={`prio-badge ${selectedTask.priority}`}>{selectedTask.priority}</span>
+                    <div className="si-head-btns">
+                      {state.built.length > 1 && (
+                        <div className="si-nav">
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => stepSelectedBuilding(-1)}
+                            title="Previous building task"
+                          >
+                            ‹
+                          </button>
+                          <span className="si-nav-pos">
+                            {selectedIdx + 1}/{state.built.length}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => stepSelectedBuilding(1)}
+                            title="Next building task"
+                          >
+                            ›
+                          </button>
+                        </div>
                       )}
-                      {selectedTask.custom?.primaryColor && (
-                        <span className="si-color-chip">
-                          <i style={{ background: selectedTask.custom.primaryColor }} />
-                          Custom Style
-                        </span>
-                      )}
-                      <span className={`source-badge ${selectedTask.source}`}>{selectedTask.source}</span>
-                    </div>
-
-                    <div className="si-details-grid">
-                      <div className="si-detail-cell" title={new Date(selectedTask.t).toLocaleString()}>
-                        <span className="k">Completed</span>
-                        <span className="v">{formatTime(selectedTask.t)}</span>
-                      </div>
-                      <div className="si-detail-cell">
-                        <span className="k">Reward</span>
-                        <span className="v">+{SIZE_SCORE[selectedTask.size]} pts · +{SIZE_CO2[selectedTask.size]}g CO₂</span>
-                      </div>
-                    </div>
-
-                    <div className="si-notes-box">
-                      {selectedTask.notes ? (
-                        <p className="si-notes-text">{selectedTask.notes}</p>
-                      ) : (
-                        <button
-                          type="button"
-                          className="si-add-note-btn"
-                          onClick={() =>
-                            setEditingDetails({
-                              id: selectedTask.id,
-                              text: selectedTask.text,
-                              notes: "",
-                            })
-                          }
-                        >
-                          + Add task notes or details
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="si-actions">
                       <button
                         type="button"
-                        className="build-btn"
-                        style={{ height: 34, fontSize: 12, padding: "0 12px" }}
-                        onClick={() => setNotionTarget({ kind: "built", id: selectedTask.id })}
-                      >
-                        Open Task Page
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost"
-                        style={{ height: 34, fontSize: 12, padding: "0 10px" }}
-                        onClick={() => setEditingTask(selectedTask)}
-                      >
-                        Style 3D
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost"
-                        style={{ height: 34, fontSize: 12, padding: "0 10px" }}
-                        onClick={() => toggleHumanView(selectedTask.x, selectedTask.z + 7.5)}
-                        title="Stand in front of this building in Human View"
-                      >
-                        🚶 Visit
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost danger"
-                        style={{ height: 34, fontSize: 12, padding: "0 10px" }}
+                        className="icon-btn-sm"
                         onClick={() => {
-                          dispatch({ type: "REMOVE_TASK", id: selectedTask.id });
                           setSelectedId(null);
                           setEditingDetails(null);
-                          toast("Landmark removed", "warn");
                         }}
+                        title="Close"
                       >
-                        Remove
+                        ×
                       </button>
                     </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                  </div>
 
-          {/* Top-right quick controls */}
-          <div className="city-top-bar glass">
-            <button
-              type="button"
-              className="city-pill-btn"
-              onClick={() => setCreateCityOpen(true)}
-              title={`Active: ${activeCity?.name || ws?.city || "City"} — Create another city`}
-            >
-              + New City
-            </button>
-            <button
-              type="button"
-              className={`city-pill-btn city-panel-toggle${mobilePanelOpen ? " active" : ""}`}
-              onClick={() => setMobilePanelOpen((v) => !v)}
-              title="Show city buildings & stats"
-            >
-              Buildings ({state.built.length})
-            </button>
-            <button
-              type="button"
-              className={`city-pill-btn${humanView ? " active" : ""}`}
-              onClick={() => toggleHumanView()}
-              title="Walk through your city at eye level"
-            >
-              🚶 Human View
-            </button>
-            <button
-              type="button"
-              className={`city-pill-btn${showLabels ? " active" : ""}`}
-              onClick={toggleLabels}
-              title="Toggle floating building names"
-            >
-              {showLabels ? "Names: On" : "Names: Off"}
-            </button>
-            {!humanView && (
+                  {isEditingSelected && editingDetails ? (
+                    <form
+                      className="si-edit-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!editingDetails.text.trim()) return;
+                        dispatch({
+                          type: "UPDATE_TASK",
+                          id: selectedTask.id,
+                          patch: { text: editingDetails.text.trim(), notes: editingDetails.notes },
+                        });
+                        setEditingDetails(null);
+                        toast("Task details saved", "ok");
+                      }}
+                    >
+                      <input
+                        className="input"
+                        style={{ height: 36, fontSize: 13 }}
+                        value={editingDetails.text}
+                        onChange={(e) => setEditingDetails({ ...editingDetails, text: e.target.value })}
+                        placeholder="Task title"
+                        maxLength={80}
+                        autoFocus
+                      />
+                      <textarea
+                        className="input si-notes-input"
+                        value={editingDetails.notes}
+                        onChange={(e) => setEditingDetails({ ...editingDetails, notes: e.target.value })}
+                        placeholder="Add task details, summary, or notes..."
+                        rows={3}
+                        maxLength={500}
+                      />
+                      <div className="si-edit-actions">
+                        <button type="submit" className="build-btn" style={{ height: 32, padding: "0 12px", fontSize: 12 }}>
+                          Save Details
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost"
+                          style={{ height: 32, padding: "0 10px", fontSize: 12 }}
+                          onClick={() => setEditingDetails(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="si-badges">
+                        <span className={`chip ${selectedTask.size[0]}`}>{selectedTask.size}</span>
+                        {selectedTask.priority && (
+                          <span className={`prio-badge ${selectedTask.priority}`}>{selectedTask.priority}</span>
+                        )}
+                        {selectedTask.custom?.primaryColor && (
+                          <span className="si-color-chip">
+                            <i style={{ background: selectedTask.custom.primaryColor }} />
+                            Custom Style
+                          </span>
+                        )}
+                        <span className={`source-badge ${selectedTask.source}`}>{selectedTask.source}</span>
+                      </div>
+
+                      <div className="si-details-grid">
+                        <div className="si-detail-cell" title={new Date(selectedTask.t).toLocaleString()}>
+                          <span className="k">Completed</span>
+                          <span className="v">{formatTime(selectedTask.t)}</span>
+                        </div>
+                        <div className="si-detail-cell">
+                          <span className="k">Reward</span>
+                          <span className="v">+{SIZE_SCORE[selectedTask.size]} pts · +{SIZE_CO2[selectedTask.size]}g CO₂</span>
+                        </div>
+                      </div>
+
+                      <div className="si-notes-box">
+                        {selectedTask.notes ? (
+                          <p className="si-notes-text">{selectedTask.notes}</p>
+                        ) : (
+                          <button
+                            type="button"
+                            className="si-add-note-btn"
+                            onClick={() =>
+                              setEditingDetails({
+                                id: selectedTask.id,
+                                text: selectedTask.text,
+                                notes: "",
+                              })
+                            }
+                          >
+                            + Add task notes or details
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="si-actions">
+                        {selectedNotionPage ? (
+                          <button
+                            type="button"
+                            className="build-btn"
+                            style={{ height: 34, fontSize: 12, padding: "0 12px" }}
+                            onClick={() => navigate(`/notion/${selectedNotionPage.id}`)}
+                          >
+                            Open Notion Page
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="build-btn"
+                            style={{ height: 34, fontSize: 12, padding: "0 12px" }}
+                            onClick={() => setNotionTarget({ kind: "built", id: selectedTask.id })}
+                          >
+                            Open Task Page
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ghost"
+                          style={{ height: 34, fontSize: 12, padding: "0 10px" }}
+                          onClick={() => setEditingTask(selectedTask)}
+                        >
+                          Style 3D
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost"
+                          style={{ height: 34, fontSize: 12, padding: "0 10px" }}
+                          onClick={() => startRelocate(selectedTask)}
+                          title="Move this building to another plot in the city"
+                        >
+                          📍 Relocate
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost"
+                          style={{ height: 34, fontSize: 12, padding: "0 10px" }}
+                          onClick={() => toggleHumanView(selectedTask.x, selectedTask.z + 7.5)}
+                          title="Stand in front of this building in Human View"
+                        >
+                          🚶 Visit
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost danger"
+                          style={{ height: 34, fontSize: 12, padding: "0 10px" }}
+                          onClick={() => {
+                            dispatch({ type: "REMOVE_TASK", id: selectedTask.id });
+                            setSelectedId(null);
+                            setEditingDetails(null);
+                            toast("Landmark removed", "warn");
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Top-right quick controls */}
+            <div className="city-top-bar glass">
               <button
                 type="button"
-                className={`city-pill-btn${autoRotate ? " active" : ""}`}
-                onClick={toggleAutoRotate}
-                title="Toggle camera orbit"
+                className="city-pill-btn"
+                onClick={() => setCreateCityOpen(true)}
+                title={`Active: ${activeCity?.name || ws?.city || "City"} — Create another city`}
               >
-                {autoRotate ? "Orbit: On" : "Orbit: Off"}
+                + New City
               </button>
-            )}
-            <button
-              type="button"
-              className={`city-pill-btn${state.settings.night ? " active" : ""}`}
-              onClick={() => dispatch({ type: "SET_SETTING", key: "night", value: !state.settings.night })}
-              title="Toggle Day / Night"
-            >
-              {state.settings.night ? "Night" : "Day"}
-            </button>
-            <button type="button" className="city-pill-btn" onClick={() => applyPreset("top")}>Top</button>
-            <button type="button" className="city-pill-btn" onClick={() => applyPreset("street")}>Street</button>
-            <button type="button" className="city-pill-btn" onClick={() => applyPreset("iso")}>Iso</button>
+              <button
+                type="button"
+                className={`city-pill-btn city-panel-toggle${mobilePanelOpen ? " active" : ""}`}
+                onClick={() => setMobilePanelOpen((v) => !v)}
+                title="Show city buildings & stats"
+              >
+                Buildings ({state.built.length})
+              </button>
+              <button
+                type="button"
+                className={`city-pill-btn${carView ? " active" : ""}`}
+                onClick={() => toggleCarView()}
+                title="Drive a 3D car through your city streets"
+              >
+                🚗 Drive Car
+              </button>
+              <button
+                type="button"
+                className={`city-pill-btn${humanView ? " active" : ""}`}
+                onClick={() => toggleHumanView()}
+                title="Walk through your city at eye level"
+              >
+                🚶 Human View
+              </button>
+              <button
+                type="button"
+                className={`city-pill-btn${showLabels ? " active" : ""}`}
+                onClick={toggleLabels}
+                title="Toggle floating building names"
+              >
+                {showLabels ? "Names: On" : "Names: Off"}
+              </button>
+              {!humanView && (
+                <button
+                  type="button"
+                  className={`city-pill-btn${autoRotate ? " active" : ""}`}
+                  onClick={toggleAutoRotate}
+                  title="Toggle camera orbit"
+                >
+                  {autoRotate ? "Orbit: On" : "Orbit: Off"}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`city-pill-btn${state.settings.night ? " active" : ""}`}
+                onClick={() => dispatch({ type: "SET_SETTING", key: "night", value: !state.settings.night })}
+                title="Toggle Day / Night"
+              >
+                {state.settings.night ? "Night" : "Day"}
+              </button>
+              <button type="button" className="city-pill-btn" onClick={() => applyPreset("top")}>Top</button>
+              <button type="button" className="city-pill-btn" onClick={() => applyPreset("street")}>Street</button>
+              <button type="button" className="city-pill-btn" onClick={() => applyPreset("iso")}>Iso</button>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Bottom overlay: Human HUD + Build Form + Camera Controls */}
-        <div className="city-bottom-overlay">
-          <div className="city-bottom-left">
+        {/* Bottom overlay: Forest Mobile Dock / Sheets vs Desktop Build Form */}
+        {isPhoneView ? (
+          <>
             {humanView && (
-              <div className="human-hud glass">
-                <div className="human-hud-info">
-                  <strong>🚶 Human View</strong>
-                  <span>WASD / Arrows to walk · Drag to look · Shift to sprint · Esc to exit</span>
-                </div>
+              <div className="forest-human-bar glass">
                 <div className="human-hud-controls">
                   <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, -1)} title="Strafe Left">←</button>
                   <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(1, 0)} title="Walk Forward">↑</button>
                   <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(-1, 0)} title="Walk Back">↓</button>
                   <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, 1)} title="Strafe Right">→</button>
-                  <button type="button" className="ghost danger" style={{ height: 34, fontSize: 12, padding: "0 12px" }} onClick={() => toggleHumanView()}>
-                    Exit Human View
+                </div>
+                <button type="button" className="ghost danger" style={{ height: 34, fontSize: 12, padding: "0 12px" }} onClick={() => toggleHumanView()}>
+                  Exit Walk
+                </button>
+              </div>
+            )}
+
+            {!selectedTask && !relocatingTask && !humanView && !carView && (
+              <div className="forest-bottom-dock">
+                <button
+                  type="button"
+                  className="forest-circle-btn lg"
+                  onClick={() => toggleCarView()}
+                  title="Drive a Car in City"
+                  aria-label="Drive a Car"
+                >
+                  🚗
+                </button>
+                <button
+                  type="button"
+                  className="forest-plant-btn"
+                  onClick={() => setForestBuildOpen(true)}
+                >
+                  <span aria-hidden="true">🌱</span>
+                  <span>Build Landmark</span>
+                </button>
+                <button
+                  type="button"
+                  className="forest-circle-btn lg"
+                  onClick={() => toggleHumanView()}
+                  title="Walk in Human View"
+                  aria-label="Walk in Human View"
+                >
+                  🚶
+                </button>
+              </div>
+            )}
+
+            {/* Forest Mobile Building Inspector Bottom Sheet */}
+            {selectedTask && !relocatingTask && ws && (
+              <div className="forest-inspector-sheet glass">
+                <div className="msheet-handle" />
+                <div className="si-head">
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <span className="si-cat">
+                      {CATEGORY_INFO[selectedTask.category || "office"]?.icon}{" "}
+                      {selectedSection?.label || "City"} · +{SIZE_SCORE[selectedTask.size]} pts
+                    </span>
+                    <h3>{selectedTask.text}</h3>
+                  </div>
+                  <div className="si-head-btns">
+                    {state.built.length > 1 && (
+                      <div className="si-nav">
+                        <button type="button" className="icon-btn-sm" onClick={() => stepSelectedBuilding(-1)} title="Previous">‹</button>
+                        <span className="si-nav-pos">{selectedIdx + 1}/{state.built.length}</span>
+                        <button type="button" className="icon-btn-sm" onClick={() => stepSelectedBuilding(1)} title="Next">›</button>
+                      </div>
+                    )}
+                    <button type="button" className="icon-btn-sm" onClick={() => { setSelectedId(null); setEditingDetails(null); }} title="Close">×</button>
+                  </div>
+                </div>
+
+                {selectedTask.notes && (
+                  <p className="si-notes-text">{selectedTask.notes}</p>
+                )}
+
+                <div className="forest-sheet-actions">
+                  {selectedNotionPage ? (
+                    <button
+                      type="button"
+                      className="build-btn forest-act-btn"
+                      onClick={() => navigate(`/notion/${selectedNotionPage.id}`)}
+                    >
+                      Open Notion Page
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="build-btn forest-act-btn"
+                      onClick={() => setNotionTarget({ kind: "built", id: selectedTask.id })}
+                    >
+                      Task Page
+                    </button>
+                  )}
+                  <button type="button" className="ghost forest-act-btn" onClick={() => startRelocate(selectedTask)}>
+                    📍 Relocate
+                  </button>
+                  <button type="button" className="ghost forest-act-btn" onClick={() => setEditingTask(selectedTask)}>
+                    Style 3D
+                  </button>
+                  <button type="button" className="ghost forest-act-btn" onClick={() => toggleHumanView(selectedTask.x, selectedTask.z + 7.5)}>
+                    🚶 Visit
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost danger forest-act-btn"
+                    onClick={() => {
+                      dispatch({ type: "REMOVE_TASK", id: selectedTask.id });
+                      setSelectedId(null);
+                      toast("Landmark removed", "warn");
+                    }}
+                  >
+                    Remove
                   </button>
                 </div>
               </div>
             )}
-            <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
-              <BuildForm sceneApi={sceneApi} humanView={humanView} />
+
+            {/* Forest Mobile Build Sheet */}
+            {forestBuildOpen && (
+              <div className="msheet-backdrop" onClick={(e) => e.target === e.currentTarget && setForestBuildOpen(false)}>
+                <div className="msheet">
+                  <div className="msheet-handle" />
+                  <div className="msheet-head">
+                    <h3>🌱 Build in Your City</h3>
+                    <button type="button" className="icon-btn-sm" onClick={() => setForestBuildOpen(false)}>×</button>
+                  </div>
+                  <BuildForm sceneApi={sceneApi} humanView={humanView} />
+                </div>
+              </div>
+            )}
+
+            {/* Forest Mobile View & Camera Controls Sheet */}
+            {forestControlsOpen && (
+              <div className="msheet-backdrop" onClick={(e) => e.target === e.currentTarget && setForestControlsOpen(false)}>
+                <div className="msheet">
+                  <div className="msheet-handle" />
+                  <div className="msheet-head">
+                    <h3>City Camera & View</h3>
+                    <button type="button" className="icon-btn-sm" onClick={() => setForestControlsOpen(false)}>×</button>
+                  </div>
+                  <div className="forest-ctrl-grid">
+                    <button type="button" className="build-btn" onClick={() => toggleCarView()}>🚗 Drive Car</button>
+                    <button type="button" className="ghost" onClick={() => { setForestControlsOpen(false); toggleHumanView(); }}>🚶 Walk View</button>
+                    <button type="button" className="ghost" onClick={() => { applyPreset("iso"); setForestControlsOpen(false); }}>Isometric</button>
+                    <button type="button" className="ghost" onClick={() => { applyPreset("top"); setForestControlsOpen(false); }}>Top View</button>
+                    <button type="button" className="ghost" onClick={() => { applyPreset("street"); setForestControlsOpen(false); }}>Street View</button>
+                    <button type="button" className="ghost" onClick={() => { applyPreset("reset"); setForestControlsOpen(false); }}>Reset Cam</button>
+                    <button type="button" className={`ghost${showLabels ? " has-custom" : ""}`} onClick={toggleLabels}>
+                      {showLabels ? "Names: On" : "Names: Off"}
+                    </button>
+                    <button type="button" className={`ghost${autoRotate ? " has-custom" : ""}`} onClick={toggleAutoRotate}>
+                      {autoRotate ? "Orbit: On" : "Orbit: Off"}
+                    </button>
+                    <button type="button" className="ghost" onClick={() => { setForestControlsOpen(false); setMobilePanelOpen(true); }}>
+                      Buildings ({state.built.length})
+                    </button>
+                    <button type="button" className="ghost" onClick={() => { setForestControlsOpen(false); setCreateCityOpen(true); }}>
+                      + New City
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        ) : !carView ? (
+          <div className="city-bottom-overlay">
+            <div className="city-bottom-left">
+              {humanView && (
+                <div className="human-hud glass">
+                  <div className="human-hud-info">
+                    <strong>🚶 Human View</strong>
+                    <span>WASD / Arrows to walk · Drag to look · Shift to sprint · Esc to exit</span>
+                  </div>
+                  <div className="human-hud-controls">
+                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, -1)} title="Strafe Left">←</button>
+                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(1, 0)} title="Walk Forward">↑</button>
+                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(-1, 0)} title="Walk Back">↓</button>
+                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, 1)} title="Strafe Right">→</button>
+                    <button type="button" className="ghost danger" style={{ height: 34, fontSize: 12, padding: "0 12px" }} onClick={() => toggleHumanView()}>
+                      Exit Human View
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
+                <BuildForm sceneApi={sceneApi} humanView={humanView} />
+              </div>
+            </div>
+
+            <div className="cam glass">
+              <button
+                className="icon-btn"
+                title="Reset camera"
+                onClick={() => applyPreset("reset")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </button>
+              <button
+                className="icon-btn"
+                title="Zoom in"
+                onClick={() => {
+                  if (sceneApi.current) {
+                    sceneApi.current.ctrls.dist = Math.max(14, sceneApi.current.ctrls.dist * 0.85);
+                  }
+                }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="11" y1="8" x2="11" y2="14" /><line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+              </button>
+              <button
+                className="icon-btn"
+                title="Zoom out"
+                onClick={() => {
+                  if (sceneApi.current) {
+                    sceneApi.current.ctrls.dist = Math.min(150, sceneApi.current.ctrls.dist * 1.18);
+                  }
+                }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+              </button>
             </div>
           </div>
+        ) : null}
 
-          <div className="cam glass">
-            <button
-              className="icon-btn"
-              title="Reset camera"
-              onClick={() => applyPreset("reset")}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                <path d="M3 3v5h5" />
-              </svg>
-            </button>
-            <button
-              className="icon-btn"
-              title="Zoom in"
-              onClick={() => {
-                if (sceneApi.current) {
-                  sceneApi.current.ctrls.dist = Math.max(14, sceneApi.current.ctrls.dist * 0.85);
-                }
-              }}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="11" y1="8" x2="11" y2="14" /><line x1="8" y1="11" x2="14" y2="11" />
-              </svg>
-            </button>
-            <button
-              className="icon-btn"
-              title="Zoom out"
-              onClick={() => {
-                if (sceneApi.current) {
-                  sceneApi.current.ctrls.dist = Math.min(150, sceneApi.current.ctrls.dist * 1.18);
-                }
-              }}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" />
-              </svg>
-            </button>
+        {/* Interactive Car Driving HUD (works on both Desktop & Mobile/Phone View) */}
+        {carView && (
+          <div className="car-hud">
+            <div className="car-hud-top glass">
+              <div className="car-speedo">
+                <span className={`car-gear gear-${carTelemetry.gear.toLowerCase()}`}>{carTelemetry.gear}</span>
+                <strong>{carTelemetry.speedKmh}</strong>
+                <small>km/h</small>
+              </div>
+
+              <div className="car-hud-meta-btns">
+                <button
+                  type="button"
+                  className="car-mini-btn"
+                  onClick={toggleCarCamera}
+                  title="Switch camera angle (C)"
+                >
+                  🎥 {carTelemetry.camMode === "chase" ? "Chase" : "Hood"}
+                </button>
+                <button
+                  type="button"
+                  className="car-mini-btn"
+                  onClick={cycleCarColor}
+                  title={`Car color: ${CAR_COLORS[carColorIdx].name}`}
+                >
+                  <i className="car-swatch" style={{ background: CAR_COLORS[carColorIdx].hex }} />
+                  <span>{CAR_COLORS[carColorIdx].name}</span>
+                </button>
+                <button
+                  type="button"
+                  className="car-mini-btn danger"
+                  onClick={() => toggleCarView()}
+                  title="Exit Car View (Esc)"
+                >
+                  Exit Car
+                </button>
+              </div>
+            </div>
+
+            <div className="car-controls-row">
+              <div className="car-pad-group">
+                <button
+                  type="button"
+                  className="car-pedal steer"
+                  aria-label="Steer Left"
+                  onPointerDown={() => sceneApi.current?.setCarControl({ steer: -1 })}
+                  onPointerUp={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                  onPointerLeave={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                  onPointerCancel={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  className="car-pedal steer"
+                  aria-label="Steer Right"
+                  onPointerDown={() => sceneApi.current?.setCarControl({ steer: 1 })}
+                  onPointerUp={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                  onPointerLeave={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                  onPointerCancel={() => sceneApi.current?.setCarControl({ steer: 0 })}
+                >
+                  ▶
+                </button>
+              </div>
+
+              {!isPhoneView && (
+                <div className="car-keys-hint glass">
+                  <span>WASD / Arrows to drive · Shift Turbo · Space Brake · C Camera · Drag to peek</span>
+                </div>
+              )}
+
+              <div className="car-pad-group">
+                <button
+                  type="button"
+                  className="car-pedal rev"
+                  aria-label="Brake or Reverse"
+                  onPointerDown={() => sceneApi.current?.setCarControl({ throttle: -1 })}
+                  onPointerUp={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                  onPointerLeave={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                  onPointerCancel={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                >
+                  Rev
+                </button>
+                <button
+                  type="button"
+                  className="car-pedal gas"
+                  aria-label="Accelerate"
+                  onPointerDown={() => sceneApi.current?.setCarControl({ throttle: 1 })}
+                  onPointerUp={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                  onPointerLeave={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                  onPointerCancel={() => sceneApi.current?.setCarControl({ throttle: 0 })}
+                >
+                  Gas
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {levelUpShow !== null && (

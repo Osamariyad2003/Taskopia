@@ -31,7 +31,7 @@ export default function DashboardPage() {
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [editingBuilt, setEditingBuilt] = useState<BuiltTask | null>(null);
   const [showFullDash, setShowFullDash] = useState(false);
-  const [showQuickOptions, setShowQuickOptions] = useState(() => state.built.length > 0);
+  const [showQuickOptions, setShowQuickOptions] = useState(false);
   const [openTask, setOpenTask] = useState<NotionDrawerTarget | null>(null);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
 
@@ -244,14 +244,7 @@ export default function DashboardPage() {
                   className={quickMode === "todo" ? "active" : ""}
                   onClick={() => setQuickMode("todo")}
                 >
-                  Plan To-Do
-                </button>
-                <button
-                  type="button"
-                  className={quickMode === "build" ? "active" : ""}
-                  onClick={() => setQuickMode("build")}
-                >
-                  Build Now
+                  New Task
                 </button>
               </div>
             </div>

@@ -307,32 +307,6 @@ export function buildPark(): THREE.Group {
   path.receiveShadow = true;
   group.add(path);
 
-  // park trees
-  const treePositions = [
-    { x: parkX - 5, z: parkZ - 3 }, { x: parkX + 4, z: parkZ - 2 },
-    { x: parkX - 3, z: parkZ + 4 }, { x: parkX + 6, z: parkZ + 3 },
-    { x: parkX, z: parkZ - 5 }, { x: parkX + 2, z: parkZ + 5 },
-  ];
-  for (let i = 0; i < treePositions.length; i++) {
-    const tp = treePositions[i];
-    const h = 2.5 + (i % 3) * 0.6;
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.18, h, 8),
-      mat(TREE_TRUNK, { rough: 0.95 })
-    );
-    trunk.position.set(tp.x, h / 2, tp.z);
-    trunk.castShadow = true;
-    group.add(trunk);
-
-    const canopy = new THREE.Mesh(
-      new THREE.SphereGeometry(1.0 + (i % 2) * 0.4, 12, 10),
-      mat(0x3a7a2a + (i % 3) * 0x0a1000, { rough: 0.95 })
-    );
-    canopy.position.set(tp.x, h + 0.5, tp.z);
-    canopy.castShadow = true;
-    group.add(canopy);
-  }
-
   // pond
   const pond = new THREE.Mesh(
     new THREE.CircleGeometry(2.2, 24),

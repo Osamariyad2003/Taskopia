@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { useStore } from "../store";
 import { SIZE_SCALE } from "../constants";
-import { getWorkspace, getSeason, clamp, rand } from "../utils";
+import { getWorkspace, getSeason, clamp } from "../utils";
 import { buildObjectMesh } from "./builders";
 import { buildCategoryMesh } from "./cityBuilders";
 import {
@@ -20,7 +20,7 @@ import {
   getAvailableEpicPlotsForBuildings,
   hasBuildingCollision,
 } from "./cityGrid";
-import { buildRoads, buildStreetLights, buildTrees, buildBenches, buildCentralPlaza, buildPark, buildMonument, buildAmbientCars, buildPedestrians } from "./cityProps";
+import { buildRoads, buildStreetLights, buildBenches, buildCentralPlaza, buildPark, buildMonument, buildAmbientCars, buildPedestrians } from "./cityProps";
 import { createSkyDome, createCloudsGroup, createGrassTexture } from "./skyAndTextures";
 import { attachBuildingSignAndLabel } from "./buildingSign";
 import { buildPlayerCar, type PlayerCarRig } from "./playerCar";
@@ -100,7 +100,6 @@ function populateCityInfra(api: SceneAPI, built: BuiltTask[]) {
   const infra = getInfraConfig(Math.max(2, count));
   const propPos = getStreetPropPositionsForBlocks(blocks, roadCount, built);
   if (infra.streetlights) api.cityGroup.add(buildStreetLights(propPos.lights));
-  if (infra.trees) api.cityGroup.add(buildTrees(propPos.trees));
   if (infra.benches) api.cityGroup.add(buildBenches(propPos.benches));
   if (count >= 4 && infra.centralPlaza && !hasBuildingCollision(0, 0, 6.5, built)) {
     api.cityGroup.add(buildCentralPlaza());
@@ -377,24 +376,6 @@ export default function WorldScene({
     // center marker removed — city grid provides structure
 
     // decorations
-    const decoGroup = new THREE.Group(); scene.add(decoGroup);
-    const decoRng = rand(8881);
-    for (let i = 0; i < 48; i++) {
-      const r2 = 30 + decoRng() * 60;
-      const a = decoRng() * Math.PI * 2;
-      const x = Math.cos(a) * r2, z = Math.sin(a) * r2;
-      if (decoRng() < 0.45) {
-        const g = new THREE.IcosahedronGeometry(0.4 + decoRng() * 0.7, 0);
-        const m = new THREE.MeshStandardMaterial({ color: 0x6e7783, roughness: .95, metalness: 0, flatShading: true });
-        const rock = new THREE.Mesh(g, m); rock.position.set(x, 0.18, z); rock.scale.set(1, 0.6 + decoRng() * 0.6, 1);
-        rock.castShadow = true; rock.receiveShadow = true; decoGroup.add(rock);
-      } else {
-        const g = new THREE.ConeGeometry(0.18 + decoRng() * 0.18, 0.55 + decoRng() * 0.4, 5);
-        const m = new THREE.MeshStandardMaterial({ color: 0x6ea24a, roughness: 1, metalness: 0, flatShading: true });
-        const tuft = new THREE.Mesh(g, m); tuft.position.set(x, 0.25, z); tuft.castShadow = true; decoGroup.add(tuft);
-      }
-    }
-
     const worldGroup = new THREE.Group(); scene.add(worldGroup);
     const particlesGroup = new THREE.Group(); scene.add(particlesGroup);
     const cityGroup = new THREE.Group(); scene.add(cityGroup);

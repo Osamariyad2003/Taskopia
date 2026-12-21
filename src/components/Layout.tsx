@@ -6,7 +6,7 @@ import { usePhoneView } from "../PhoneViewContext";
 import { useNotionSync } from "../hooks/useNotionSync";
 import { useNotionOAuth } from "../hooks/useNotionOAuth";
 import { getWorkspace, getLevel, getActiveCity } from "../utils";
-import { WORKSPACES, WORKSPACE_SECTIONS, CATEGORIES } from "../constants";
+import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
 import BuildingCustomizer from "./BuildingCustomizer";
 import CommandPalette from "./CommandPalette";
@@ -22,7 +22,7 @@ export default function Layout() {
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isPhoneView, isSmallScreen, phonePreview, togglePhonePreview, setPhonePreview } = usePhoneView();
+  const { isPhoneView, isSmallScreen, phonePreview, setPhonePreview } = usePhoneView();
   const { sync: notionSync, syncing: notionSyncing, isConnected: notionConnected } = useNotionSync();
   const { connection: notionConnection } = useNotionOAuth();
 
@@ -36,8 +36,6 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [wsMenuOpen, setWsMenuOpen] = useState(false);
   const [secPages, setSecPages] = useState(true);
-  const [secBlueprints, setSecBlueprints] = useState(() => state.built.length > 0);
-  const [secDistricts, setSecDistricts] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [customizerBp, setCustomizerBp] = useState<BuildingBlueprint | null | "blank">(null);
   const [createCityOpen, setCreateCityOpen] = useState(false);
@@ -73,15 +71,6 @@ export default function Layout() {
     [state.todos],
   );
 
-  const categoryCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const c of CATEGORIES) map[c] = 0;
-    for (const b of state.built) {
-      const cat = b.category || "office";
-      map[cat] = (map[cat] || 0) + 1;
-    }
-    return map;
-  }, [state.built]);
 
   return (
     <div className={`app-shell${phonePreview && !isSmallScreen ? " phone-shell-stage" : ""}`}>
@@ -261,13 +250,13 @@ export default function Layout() {
           <button
             type="button"
             className="ns-action-row primary"
-            onClick={() => { setMobileOpen(false); setCustomizerBp("blank"); }}
-            title="Customize & Build a New Landmark"
+            onClick={() => { setMobileOpen(false); navigate("/tasks"); }}
+            title="Add a task"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" width="16" height="16">
               <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            {!effectiveCollapsed && <span>New Building</span>}
+            {!effectiveCollapsed && <span>Add Task</span>}
           </button>
         </div>
 
@@ -340,15 +329,6 @@ export default function Layout() {
                   {!effectiveCollapsed && <span>Deep Focus</span>}
                 </NavLink>
 
-                <NavLink to="/analytics" className={({ isActive }) => `ns-item${isActive ? " active" : ""}`} onClick={() => setMobileOpen(false)} title="Analytics">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="20" x2="18" y2="10" />
-                    <line x1="12" y1="20" x2="12" y2="4" />
-                    <line x1="6" y1="20" x2="6" y2="14" />
-                  </svg>
-                  {!effectiveCollapsed && <span>Analytics</span>}
-                </NavLink>
-
                 {/* Fetched Notion Pages under Workspace */}
                 {state.notionPages.length > 0 && !effectiveCollapsed && (
                   <div className="ns-notion-divider" />
@@ -399,88 +379,6 @@ export default function Layout() {
             )}
           </div>
 
-          {/* Saved Blueprints Tree */}
-          {!effectiveCollapsed && (
-            <div className="ns-section">
-              <div className="ns-section-row">
-                <button type="button" className="ns-section-head" onClick={() => setSecBlueprints((v) => !v)}>
-                  <svg className={`ns-tree-arrow${secBlueprints ? " open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                  <span>Building Blueprints</span>
-                </button>
-                <button
-                  type="button"
-                  className="ns-section-add"
-                  onClick={() => { setMobileOpen(false); setCustomizerBp("blank"); }}
-                  title="Create new blueprint"
-                >
-                  +
-                </button>
-              </div>
-
-              {secBlueprints && (
-                <div className="ns-items">
-                  {state.blueprints.length === 0 && (
-                    <div className="ns-empty">No saved blueprints yet</div>
-                  )}
-                  {state.blueprints.map((bp) => (
-                    <div key={bp.id} className="ns-tree-item">
-                      <button
-                        type="button"
-                        className="ns-tree-btn"
-                        onClick={() => { setMobileOpen(false); setCustomizerBp(bp); }}
-                        title={`Build from "${bp.name}"`}
-                      >
-                        <span className="ns-bp-swatch" style={{ background: bp.custom.primaryColor || "#7ee0b1" }} />
-                        <span className="ns-tree-label">{CATEGORY_INFO[bp.category]?.icon} {bp.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="ns-tree-del"
-                        title="Remove blueprint"
-                        onClick={() => dispatch({ type: "DELETE_BLUEPRINT", id: bp.id })}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* City Districts Tree */}
-          {!effectiveCollapsed && (
-            <div className="ns-section">
-              <button type="button" className="ns-section-head" onClick={() => setSecDistricts((v) => !v)}>
-                <svg className={`ns-tree-arrow${secDistricts ? " open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-                <span>City Districts</span>
-              </button>
-
-              {secDistricts && (
-                <div className="ns-items">
-                  {CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      className="ns-item ns-district-item"
-                      onClick={() => {
-                        navigate(`/tasks?category=${cat}`);
-                        setMobileOpen(false);
-                      }}
-                    >
-                      <span className="ns-dist-icon">{CATEGORY_INFO[cat].icon}</span>
-                      <span>{CATEGORY_INFO[cat].label}</span>
-                      <span className="ns-count">{categoryCounts[cat] || 0}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Bottom System & Level Footer */}
@@ -501,29 +399,6 @@ export default function Layout() {
               </>
             )}
           </button>
-
-          {!isSmallScreen && (
-            <button
-              type="button"
-              className="ns-item"
-              onClick={() => {
-                setMobileOpen(false);
-                togglePhonePreview();
-              }}
-              title={phonePreview ? "Switch to Desktop View" : "Preview Phone App View"}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-                <line x1="12" y1="18" x2="12.01" y2="18" />
-              </svg>
-              {!effectiveCollapsed && (
-                <>
-                  <span>{phonePreview ? "Phone View: On" : "Phone View"}</span>
-                  <span className={`ns-pill-dot${phonePreview ? " on" : ""}`} />
-                </>
-              )}
-            </button>
-          )}
 
           <button
             type="button"

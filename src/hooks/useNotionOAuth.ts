@@ -135,12 +135,26 @@ export function useNotionOAuth() {
     broadcastChange();
   }, []);
 
-  const connectWithToken = useCallback((rawToken: string, workspaceName?: string) => {
+  const connectWithToken = useCallback(async (rawToken: string, workspaceName?: string) => {
     const trimmed = rawToken.trim();
     if (!trimmed) return;
+    let resolvedWorkspaceName = workspaceName || "";
+    if (!resolvedWorkspaceName) {
+      try {
+        const resp = await fetch("/api/notion-auth?mode=status", {
+          headers: { "X-Notion-Token": trimmed },
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          resolvedWorkspaceName = data.workspaceName || "";
+        }
+      } catch {
+        resolvedWorkspaceName = "";
+      }
+    }
     const conn: NotionConnection = {
       access_token: trimmed,
-      workspace_name: workspaceName || "Notion Integration",
+      workspace_name: resolvedWorkspaceName || "Notion Workspace",
       workspace_icon: "",
       bot_id: "manual_token",
       connected_at: Date.now(),

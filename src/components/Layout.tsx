@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
-import { UserButton, useClerk } from "@clerk/react";
 import { useStore, useBuildTask } from "../store";
 import { useToast } from "../ToastContext";
 import { usePhoneView } from "../PhoneViewContext";
 import { useNotionSync } from "../hooks/useNotionSync";
+import { useNotionOAuth } from "../hooks/useNotionOAuth";
 import { getWorkspace, getLevel, getActiveCity } from "../utils";
 import { WORKSPACES, WORKSPACE_SECTIONS, CATEGORIES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
@@ -24,7 +24,7 @@ export default function Layout() {
   const location = useLocation();
   const { isPhoneView, isSmallScreen, phonePreview, togglePhonePreview, setPhonePreview } = usePhoneView();
   const { sync: notionSync, syncing: notionSyncing, isConnected: notionConnected } = useNotionSync();
-  const { signOut } = useClerk();
+  const { connection: notionConnection } = useNotionOAuth();
 
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
@@ -557,14 +557,22 @@ export default function Layout() {
             {!effectiveCollapsed && <span>Settings</span>}
           </NavLink>
 
-          <div className="ns-item ns-clerk-user" title="Account">
-            <UserButton appearance={{ elements: { avatarBox: { width: 28, height: 28 } } }} />
-            {!effectiveCollapsed && <span>Account</span>}
-          </div>
-
-          <button className="ns-item ns-signout" title="Sign out" onClick={() => signOut({ redirectUrl: "/welcome" })}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            {!effectiveCollapsed && <span>Sign out</span>}
+          <button
+            className="ns-item ns-notion-profile"
+            title={notionConnection?.workspace_name || "Notion workspace"}
+            onClick={() => navigate("/settings#notion")}
+          >
+            {notionConnection?.workspace_icon ? (
+              <img src={notionConnection.workspace_icon} alt="" />
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M8 8h8M8 12h5M8 16h7" />
+              </svg>
+            )}
+            {!effectiveCollapsed && (
+              <span>{notionConnection?.workspace_name || "Connect Notion"}</span>
+            )}
           </button>
 
           {!effectiveCollapsed && (

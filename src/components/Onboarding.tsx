@@ -2,23 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useStore } from "../store";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 
-function useAnimatedCount(target: number, duration = 600) {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    let start = 0;
-    const t0 = performance.now();
-    function tick(now: number) {
-      const p = Math.min((now - t0) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setVal(Math.round(eased * target));
-      if (p < 1) requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-    return () => { start = -1; };
-  }, [target, duration]);
-  return val;
-}
-
 function Confetti({ active }: { active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -181,7 +164,7 @@ function TaskDemo() {
 
 function CityDemo() {
   const [carPos, setCarPos] = useState(0);
-  const rafRef = useRef<number>();
+  const rafRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     let pos = 0;
@@ -231,7 +214,7 @@ function CityDemo() {
 function FocusDemo() {
   const [progress, setProgress] = useState(0);
   const [running, setRunning] = useState(false);
-  const intervalRef = useRef<number>();
+  const intervalRef = useRef<number | undefined>(undefined);
 
   const toggle = () => {
     if (running) {
@@ -288,26 +271,30 @@ function FocusDemo() {
 const STEPS = [
   {
     title: "Welcome to Taskopia",
-    subtitle: "Your tasks build a living 3D city",
-    desc: "Every task you complete becomes a unique 3D building in your personal city. The more productive you are, the bigger your city grows.",
+    subtitle: "The idea",
+    desc: "Turn everyday work into a city.",
+    notes: ["Tasks become buildings.", "Completed work grows the skyline.", "Everything is saved locally."],
     demo: <WelcomeDemo />,
   },
   {
-    title: "Add & Complete Tasks",
-    subtitle: "Try it — check off a task",
-    desc: "Add tasks from the dashboard or tasks page. Check them off when done — each completed task spawns a building in your city.",
+    title: "Complete a task",
+    subtitle: "Make progress",
+    desc: "One checkmark. One landmark.",
+    notes: ["Add tasks from Tasks.", "Set a size and district.", "Check it off to build."],
     demo: <TaskDemo />,
   },
   {
-    title: "Explore Your City",
-    subtitle: "Walk around or drive",
-    desc: "Visit the City tab to see your 3D world. You can even hop into a car and cruise through the streets you built!",
+    title: "Explore",
+    subtitle: "Enter the city",
+    desc: "Your progress has a place.",
+    notes: ["Open the City tab.", "Walk or enter human view.", "Switch between your cities."],
     demo: <CityDemo />,
   },
   {
-    title: "Stay Focused",
-    subtitle: "Try the deep focus timer",
-    desc: "Use the Focus tab for Pomodoro-style sessions with ambient sounds. Completed sessions also add buildings to your city.",
+    title: "Stay focused",
+    subtitle: "Use Deep Focus",
+    desc: "Focused sessions count too.",
+    notes: ["Start a timer.", "Remove distractions.", "A finished session adds progress."],
     demo: <FocusDemo />,
   },
 ];
@@ -393,10 +380,25 @@ export default function Onboarding() {
             <div className={`ob-progress-dot last${step >= STEPS.length ? " active" : ""}`} />
           </div>
 
-          <div className="ob-demo-wrap">{s.demo}</div>
-          <h2 className="ob-title">{s.title}</h2>
-          <span className="ob-subtitle">{s.subtitle}</span>
-          <p className="ob-desc">{s.desc}</p>
+          <div className="ob-note-sheet">
+            <div className="ob-note-meta">
+              <span>Taskopia guide</span>
+              <span>Note {step + 1} / {STEPS.length}</span>
+            </div>
+            <div className="ob-note-layout">
+              <div className="ob-note-copy">
+                <span className="ob-subtitle">{s.subtitle}</span>
+                <h2 className="ob-title">{s.title}</h2>
+                <p className="ob-desc">{s.desc}</p>
+                <ul className="ob-note-list">
+                  {s.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="ob-demo-wrap">{s.demo}</div>
+            </div>
+          </div>
 
           <div className="ob-actions">
             {step > 0 && (
@@ -449,10 +451,11 @@ export default function Onboarding() {
           <div className="ob-progress-dot last active" />
         </div>
 
-        <h2 className="ob-title">Pick your city theme</h2>
-        <p className="ob-desc">
-          Each theme gives your city a unique look. You can always change it later.
-        </p>
+        <div className="ob-picker-note">
+          <span className="ob-subtitle">Final step</span>
+          <h2 className="ob-title">Choose a city theme</h2>
+          <p className="ob-desc">Pick a style. Change it anytime.</p>
+        </div>
 
         <div className="ob-section-tabs">
           <button

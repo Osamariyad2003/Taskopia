@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { SignIn, SignUp, useAuth, RedirectToSignIn, ClerkLoaded } from "@clerk/react";
 import { useStore } from "./store";
 import Layout from "./components/Layout";
 import LandingPage from "./pages/LandingPage";
@@ -13,29 +12,6 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import SettingsPage from "./pages/SettingsPage";
 import NotionPageView from "./pages/NotionPageView";
 
-function ClerkSignInPage() {
-  return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "var(--bg-primary, #0f0f14)" }}>
-      <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />
-    </div>
-  );
-}
-
-function ClerkSignUpPage() {
-  return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", background: "var(--bg-primary, #0f0f14)" }}>
-      <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
-    </div>
-  );
-}
-
-function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isSignedIn, isLoaded } = useAuth();
-  if (!isLoaded) return null;
-  if (!isSignedIn) return <RedirectToSignIn />;
-  return <>{children}</>;
-}
-
 export default function App() {
   const { state } = useStore();
 
@@ -44,21 +20,10 @@ export default function App() {
   }, [state.settings.night]);
 
   return (
-    <ClerkLoaded>
-      <Routes>
-        <Route path="/sign-in/*" element={<ClerkSignInPage />} />
-        <Route path="/sign-up/*" element={<ClerkSignUpPage />} />
-        <Route path="/welcome" element={<LandingPage />} />
-        <Route
-          path="/*"
-          element={
-            <AuthGate>
-              <AuthedApp hasWorkspace={Boolean(state.workspace)} />
-            </AuthGate>
-          }
-        />
-      </Routes>
-    </ClerkLoaded>
+    <Routes>
+      <Route path="/welcome" element={<LandingPage />} />
+      <Route path="/*" element={<AuthedApp hasWorkspace={Boolean(state.workspace)} />} />
+    </Routes>
   );
 }
 

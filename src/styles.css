@@ -1643,8 +1643,8 @@ p { margin: 0; line-height: 1.55; }
 
 .lp-main {
   max-width: 1120px; margin: 0 auto;
-  padding: 48px 24px 72px;
-  display: flex; flex-direction: column; gap: 80px;
+  padding: 40px 24px 64px;
+  display: flex; flex-direction: column; gap: 64px;
 }
 .lp-hero {
   display: grid; grid-template-columns: 1.05fr 0.95fr;
@@ -2372,8 +2372,8 @@ p { margin: 0; line-height: 1.55; }
 }
 .ob-card {
   background: var(--bg-1); border: 1px solid var(--line);
-  border-radius: 24px; padding: 32px 36px 28px;
-  max-width: 480px; width: 100%;
+  border-radius: 20px; padding: 30px 34px 26px;
+  max-width: 760px; width: 100%;
   display: flex; flex-direction: column; align-items: center;
   gap: 14px; text-align: center;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
@@ -2434,6 +2434,96 @@ p { margin: 0; line-height: 1.55; }
 .ob-desc {
   font-size: 15px; color: var(--ink-dim); line-height: 1.6;
   max-width: 360px;
+}
+.ob-note-sheet {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0,
+      transparent 31px,
+      rgba(100, 116, 139, 0.07) 31px,
+      rgba(100, 116, 139, 0.07) 32px
+    ),
+    var(--bg-0);
+  overflow: hidden;
+  box-shadow: inset 4px 0 0 var(--accent-soft);
+}
+.ob-note-meta {
+  min-height: 38px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-mute);
+  background: var(--bg-1);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ob-note-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(260px, 1.25fr);
+  min-height: 210px;
+}
+.ob-note-copy {
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  border-right: 1px solid var(--line);
+}
+.ob-note-copy .ob-title {
+  margin-top: 5px;
+  font-size: 25px;
+}
+.ob-note-copy .ob-desc {
+  max-width: none;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ob-note-list {
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+}
+.ob-note-list li {
+  position: relative;
+  padding-left: 18px;
+  line-height: 1.35;
+}
+.ob-note-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.38em;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1.5px solid var(--accent);
+  transform: rotate(45deg);
+}
+.ob-picker-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.ob-picker-note .ob-desc {
+  margin: 0;
+  text-align: center;
 }
 .ob-actions {
   display: flex; align-items: center; gap: 12px;
@@ -2510,8 +2600,8 @@ p { margin: 0; line-height: 1.55; }
 
 /* ===== Interactive Demo Containers ===== */
 .ob-demo-wrap {
-  width: 100%; border-radius: 16px;
-  background: var(--bg-0); border: 1px solid var(--line);
+  width: 100%; border-radius: 0;
+  background: var(--bg-0);
   overflow: hidden; position: relative;
 }
 .ob-demo {
@@ -2717,6 +2807,28 @@ p { margin: 0; line-height: 1.55; }
   .ob-card-wide { max-width: 100%; }
   .ob-ws-grid { grid-template-columns: repeat(2, 1fr); max-height: 240px; }
   .ob-title { font-size: 22px; }
+  .ob-note-layout {
+    grid-template-columns: 1fr;
+  }
+  .ob-note-copy {
+    padding: 16px 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ob-note-copy .ob-title {
+    font-size: 21px;
+  }
+  .ob-note-list {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .ob-note-list li {
+    padding-left: 12px;
+  }
+  .ob-note-list li::before {
+    width: 5px;
+    height: 5px;
+  }
   .ob-demo { height: 150px; }
   .ob-demo-task { font-size: 12px; padding: 6px 10px; }
   .ob-demo-mini-city { width: 90px; }
@@ -5152,26 +5264,36 @@ p { margin: 0; line-height: 1.55; }
   gap: 6px;
 }
 
-/* Clerk user button in sidebar */
-.ns-clerk-user {
+/* Connected Notion workspace in sidebar */
+.ns-notion-profile {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
   font-size: 13px;
   color: var(--ink-dim);
-  cursor: default;
+  cursor: pointer;
+  min-width: 0;
 }
-.ns-clerk-user span {
+.ns-notion-profile span {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.ns-signout {
-  color: var(--ink-mute); font-size: 13px; font-weight: 500;
-  transition: background var(--t-fast), color var(--t-fast);
+.ns-notion-profile img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
 }
-.ns-signout:hover { background: rgba(220, 38, 38, 0.08); color: var(--warn); }
-.ns-signout svg { color: inherit; }
+.ns-notion-profile svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
 
 .ns-social-row {
   display: flex; gap: 6px; padding: 4px 8px;

@@ -29,12 +29,14 @@ export default async function handler(req, res) {
   if (req.query?.mode === "status") {
     let workspaceName = "";
     let serverTokenValid = false;
+    const headerToken = req.headers["x-notion-token"];
+    const token = headerToken || serverToken;
 
-    if (serverToken) {
+    if (token) {
       try {
         const meResp = await fetch(`${NOTION_API}/users/me`, {
           headers: {
-            Authorization: `Bearer ${serverToken}`,
+            Authorization: `Bearer ${token}`,
             "Notion-Version": NOTION_VERSION,
           },
         });

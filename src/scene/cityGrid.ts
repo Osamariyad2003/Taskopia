@@ -552,25 +552,31 @@ export function getStreetPropPositionsForBlocks(
   blocks: BlockCoord[],
   taskCount: number,
   built: { x: number; z: number; size?: Size }[] = [],
-): { lights: { x: number; z: number }[]; trees: { x: number; z: number }[]; benches: { x: number; z: number }[] } {
+): { lights: { x: number; z: number; axis: "x" | "z" }[]; trees: { x: number; z: number }[]; benches: { x: number; z: number }[] } {
   const halfB = BLOCK_SIZE / 2;
   const epicOwners = getEpicBlockOwnerMap(built);
-  const lights: { x: number; z: number }[] = [];
+  const lights: { x: number; z: number; axis: "x" | "z" }[] = [];
   const trees: { x: number; z: number }[] = [];
   const benches: { x: number; z: number }[] = [];
+  const lightKeys = new Set<string>();
+
+  const addLight = (x: number, z: number, axis: "x" | "z") => {
+    const key = `${Math.round(x * 10)}:${Math.round(z * 10)}:${axis}`;
+    if (lightKeys.has(key)) return;
+    lightKeys.add(key);
+    lights.push({ x, z, axis });
+  };
 
   for (const b of blocks) {
     const cx = b.bx * BLOCK_STRIDE;
     const cz = b.bz * BLOCK_STRIDE;
-    const sw = halfB + STREET_W / 2 + 0.8;
+    const sw = halfB + STREET_W + 0.8;
     const myEpic = epicOwners.get(`${b.bx},${b.bz}`);
 
-    for (const corner of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const nX = epicOwners.get(`${b.bx + corner[0]},${b.bz}`);
-      const nZ = epicOwners.get(`${b.bx},${b.bz + corner[1]}`);
-      if (myEpic !== undefined && (myEpic === nX || myEpic === nZ)) continue;
-      lights.push({ x: cx + corner[0] * sw, z: cz + corner[1] * sw });
-    }
+    addLight(cx, cz - sw, "z");
+    addLight(cx, cz + sw, "z");
+    addLight(cx - sw, cz, "x");
+    addLight(cx + sw, cz, "x");
 
     for (const side of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const nEpic = epicOwners.get(`${b.bx + side[0]},${b.bz + side[1]}`);

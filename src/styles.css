@@ -5732,7 +5732,7 @@ p { margin: 0; line-height: 1.55; }
 
 @media (max-width: 680px) {
   .city-bottom-overlay {
-    left: 10px; right: 10px; bottom: 10px;
+    left: 0; right: 0; bottom: 0;
     flex-direction: column; align-items: stretch; gap: 8px;
   }
   .city-bottom-left { width: 100%; }
@@ -5742,7 +5742,22 @@ p { margin: 0; line-height: 1.55; }
   }
   .cam::-webkit-scrollbar { display: none; }
   .human-hud { padding: 10px 12px; gap: 10px; width: 100%; }
-  .dash-build-form { max-width: none; padding: 10px; border-radius: 14px; }
+  .city-bottom-left {
+    width: 100%;
+  }
+  .dash-build-form {
+    max-width: none;
+    width: 100%;
+    padding: 8px 12px 12px;
+    border-radius: 18px 18px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.24);
+  }
+  .dash-build-form .msheet-handle {
+    display: block;
+  }
   .dash-build-form .category-picker {
     flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
     -webkit-overflow-scrolling: touch; padding-bottom: 2px;

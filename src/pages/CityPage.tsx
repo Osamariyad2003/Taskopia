@@ -826,6 +826,7 @@ export default function CityPage() {
                 />
               )}
               <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
+                {isPhoneView && <div className="msheet-handle" />}
                 <BuildForm sceneApi={sceneApi} humanView={humanView} />
               </div>
             </div>

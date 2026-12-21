@@ -91,7 +91,7 @@ export function buildRoads(roads: Road[]): THREE.Group {
   return group;
 }
 
-export function buildStreetLights(positions: { x: number; z: number }[]): THREE.Group {
+export function buildStreetLights(positions: { x: number; z: number; axis: "x" | "z" }[]): THREE.Group {
   const group = new THREE.Group();
   group.name = "streetlights";
 
@@ -108,7 +108,7 @@ export function buildStreetLights(positions: { x: number; z: number }[]): THREE.
       new THREE.BoxGeometry(1.2, 0.06, 0.06),
       mat(LAMP_POST_COLOR, { rough: 0.6, metal: 0.3 })
     );
-    const usesXAxis = Math.abs(p.x) >= Math.abs(p.z);
+    const usesXAxis = p.axis === "x";
     if (usesXAxis) {
       arm.rotation.y = 0;
       arm.position.set(p.x - Math.sign(p.x) * 0.5, 3.4, p.z);

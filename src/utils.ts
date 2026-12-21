@@ -133,7 +133,7 @@ export function defaultState(): AppState {
       humanSkin: "tan",
       humanHeight: "standard",
       humanSpeed: "brisk",
-      humanCamera: "hood",
+      humanCamera: "chase",
     },
     focusSessions: [],
   };

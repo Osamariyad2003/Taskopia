@@ -667,7 +667,11 @@ export default function CityPage() {
                 onCameraMode={() => dispatch({
                   type: "SET_SETTING",
                   key: "humanCamera",
-                  value: state.settings.humanCamera === "hood" ? "follow" : "hood",
+                  value: state.settings.humanCamera === "hood"
+                    ? "follow"
+                    : state.settings.humanCamera === "follow"
+                      ? "chase"
+                      : "hood",
                 })}
                 onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
                 onExit={() => toggleHumanView()}
@@ -813,7 +817,11 @@ export default function CityPage() {
                   onCameraMode={() => dispatch({
                     type: "SET_SETTING",
                     key: "humanCamera",
-                    value: state.settings.humanCamera === "hood" ? "follow" : "hood",
+                    value: state.settings.humanCamera === "hood"
+                      ? "follow"
+                      : state.settings.humanCamera === "follow"
+                        ? "chase"
+                        : "hood",
                   })}
                   onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
                   onExit={() => toggleHumanView()}

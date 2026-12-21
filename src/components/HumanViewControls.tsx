@@ -2,7 +2,7 @@ interface Props {
   onStep: (forward: number, strafe: number) => void;
   onExit: () => void;
   onCameraMode?: () => void;
-  cameraMode?: "hood" | "follow";
+  cameraMode?: "hood" | "follow" | "chase";
   compact?: boolean;
 }
 
@@ -22,7 +22,7 @@ export default function HumanViewControls({ onStep, onExit, onCameraMode, camera
         <button type="button" className="human-step-btn" onClick={() => onStep(0, 1)} title="Strafe Right" aria-label="Strafe Right">→</button>
         {onCameraMode && (
           <button type="button" className="human-camera-btn" onClick={onCameraMode} title="Switch camera">
-            {cameraMode === "hood" ? "Hood" : "Follow"}
+            {cameraMode === "hood" ? "Hood" : cameraMode === "follow" ? "Follow" : "Chase"}
           </button>
         )}
         <button type="button" className="ghost danger human-exit-btn" onClick={onExit}>

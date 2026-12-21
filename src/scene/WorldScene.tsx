@@ -213,8 +213,15 @@ function applyCam(api: SceneAPI) {
 function applyHumanCam(
   camera: THREE.PerspectiveCamera,
   h: { pos: THREE.Vector3; yaw: number; pitch: number },
-  mode: "hood" | "follow" = "hood",
+  mode: "hood" | "follow" | "chase" = "chase",
 ) {
+  if (mode === "chase") {
+    const fx = Math.cos(h.yaw);
+    const fz = Math.sin(h.yaw);
+    camera.position.set(h.pos.x - fx * 5.2, h.pos.y + 2.4, h.pos.z - fz * 5.2);
+    camera.lookAt(h.pos.x + fx * 3.2, h.pos.y + 0.2, h.pos.z + fz * 3.2);
+    return;
+  }
   if (mode === "follow") {
     const fx = Math.cos(h.yaw);
     const fz = Math.sin(h.yaw);

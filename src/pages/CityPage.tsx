@@ -819,10 +819,11 @@ export default function CityPage() {
                   onExit={() => toggleHumanView()}
                 />
               )}
-              <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
-                {isPhoneView && <div className="msheet-handle" />}
+              {!isPhoneView && (
+                <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
                 <BuildForm sceneApi={sceneApi} humanView={humanView} />
-              </div>
+                </div>
+              )}
             </div>
 
             <div className="cam glass">

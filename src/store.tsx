@@ -110,25 +110,40 @@ function syncCurrentCity(state: AppState): AppState {
 
 function hydrateMultiCity(rawState: AppState): AppState {
   const def = defaultState();
+  if (!rawState || typeof rawState !== "object") return def;
+  const finiteOr = (value: unknown, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) ? value : fallback;
   const base: AppState = {
     ...def,
     ...rawState,
     todos: Array.isArray(rawState.todos) ? rawState.todos : def.todos,
     blueprints: Array.isArray(rawState.blueprints) ? rawState.blueprints : def.blueprints,
     notionPages: Array.isArray(rawState.notionPages) ? rawState.notionPages : def.notionPages,
-    dailyGoal: typeof rawState.dailyGoal === "number" ? rawState.dailyGoal : def.dailyGoal,
+    syncedNotionIds: Array.isArray(rawState.syncedNotionIds) ? rawState.syncedNotionIds.filter((id) => typeof id === "string") : def.syncedNotionIds,
+    dailyGoal: Math.max(1, Math.min(50, Math.round(finiteOr(rawState.dailyGoal, def.dailyGoal)))),
+    score: Math.max(0, finiteOr(rawState.score, def.score)),
+    co2: Math.max(0, finiteOr(rawState.co2, def.co2)),
+    taskCount: Math.max(0, Math.round(finiteOr(rawState.taskCount, def.taskCount))),
     settings: { ...def.settings, ...(rawState.settings || {}) },
     focusSessions: Array.isArray(rawState.focusSessions) ? rawState.focusSessions : def.focusSessions,
   };
 
   if (Array.isArray(rawState.cities) && rawState.cities.length > 0) {
-    const cities = rawState.cities.map((c) => ({
-      ...c,
-      built: resolveCityCollisions(Array.isArray(c.built) ? c.built : []),
-      log: Array.isArray(c.log) ? c.log : [],
-      todos: Array.isArray(c.todos) ? c.todos : [],
-      focusSessions: Array.isArray(c.focusSessions) ? c.focusSessions : [],
-    }));
+    const cities = rawState.cities
+      .filter((c): c is CityProfile => Boolean(c && typeof c === "object" && typeof c.id === "string"))
+      .map((c) => ({
+        ...c,
+        name: typeof c.name === "string" ? c.name.trim().slice(0, 40) || "My City" : "My City",
+        taskCount: Math.max(0, Math.round(finiteOr(c.taskCount, c.built?.length || 0))),
+        score: Math.max(0, finiteOr(c.score, 0)),
+        co2: Math.max(0, finiteOr(c.co2, 0)),
+        dailyGoal: Math.max(1, Math.min(50, Math.round(finiteOr(c.dailyGoal, 5)))),
+        built: resolveCityCollisions(Array.isArray(c.built) ? c.built.filter((b) => b && typeof b.id === "string") : []),
+        log: Array.isArray(c.log) ? c.log.filter((b) => b && typeof b.id === "string") : [],
+        todos: Array.isArray(c.todos) ? c.todos.filter((t) => t && typeof t.id === "string") : [],
+        focusSessions: Array.isArray(c.focusSessions) ? c.focusSessions.filter((s) => s && Number.isFinite(s.duration)) : [],
+      }));
+    if (cities.length === 0) return { ...base, cities: [], activeCityId: null };
     const active = cities.find((c) => c.id === rawState.activeCityId) || cities[0];
     return applyCityToState({ ...base, cities }, active);
   }
@@ -538,6 +553,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastActiveAt: Date.now() }));
     } catch { /* quota */ }
   }, [state]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        const incoming = JSON.parse(event.newValue);
+        if (incoming?.schema_version === SCHEMA_VERSION) {
+          dispatch({ type: "LOAD", state: incoming });
+        }
+      } catch {
+        // Ignore malformed writes from another tab.
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   return (
     <StoreContext.Provider value={{ state, dispatch }}>

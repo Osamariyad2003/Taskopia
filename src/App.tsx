@@ -1,16 +1,17 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useStore } from "./store";
 import Layout from "./components/Layout";
-import LandingPage from "./pages/LandingPage";
-import Onboarding from "./components/Onboarding";
-import DashboardPage from "./pages/DashboardPage";
-import CityPage from "./pages/CityPage";
-import FocusPage from "./pages/FocusPage";
-import TasksPage from "./pages/TasksPage";
-import AnalyticsPage from "./pages/AnalyticsPage";
-import SettingsPage from "./pages/SettingsPage";
-import NotionPageView from "./pages/NotionPageView";
+
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const Onboarding = lazy(() => import("./components/Onboarding"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const CityPage = lazy(() => import("./pages/CityPage"));
+const FocusPage = lazy(() => import("./pages/FocusPage"));
+const TasksPage = lazy(() => import("./pages/TasksPage"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const NotionPageView = lazy(() => import("./pages/NotionPageView"));
 
 export default function App() {
   const { state } = useStore();
@@ -20,10 +21,12 @@ export default function App() {
   }, [state.settings.night]);
 
   return (
-    <Routes>
-      <Route path="/welcome" element={<LandingPage />} />
-      <Route path="/*" element={<AuthedApp hasWorkspace={Boolean(state.workspace)} />} />
-    </Routes>
+    <Suspense fallback={<div className="page-loading">Loading...</div>}>
+      <Routes>
+        <Route path="/welcome" element={<LandingPage />} />
+        <Route path="/*" element={<AuthedApp hasWorkspace={Boolean(state.workspace)} />} />
+      </Routes>
+    </Suspense>
   );
 }
 

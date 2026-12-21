@@ -20,6 +20,7 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Notion-Token");
   res.setHeader("Vary", "Origin");
+  res.setHeader("Cache-Control", "private, no-store");
 
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") {
@@ -38,6 +39,7 @@ export default async function handler(req, res) {
 
   try {
     let tasks;
+    const warnings = [];
 
     if (singleDbId) {
       // Legacy: single database mode
@@ -51,8 +53,11 @@ export default async function handler(req, res) {
         try {
           const pages = await queryDatabase(db.id, token, STATUS_DONE);
           allPages.push(...pages);
-        } catch (_) {
-          // skip databases that error (permissions, schema mismatch, etc.)
+        } catch (err) {
+          warnings.push({
+            databaseId: db.id,
+            message: err instanceof Error ? err.message : String(err),
+          });
         }
       }
       tasks = allPages.map((p) => normalizeTask(p)).filter((t) => t && t.title);
@@ -66,7 +71,16 @@ export default async function handler(req, res) {
       return true;
     });
 
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (warnings.length > 0) {
+      return res.status(207).json({
+        ok: true,
+        count: tasks.length,
+        tasks,
+        partial: true,
+        warnings,
+      });
+    }
     return res.status(200).json({ ok: true, count: tasks.length, tasks });
   } catch (err) {
     return res.status(502).json({ error: "Sync failed", message: String(err && err.message || err) });

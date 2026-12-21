@@ -6,10 +6,32 @@
 //   NOTION_OAUTH_CLIENT_SECRET
 //   NOTION_OAUTH_REDIRECT_URI
 
-function extractLocalReturnOrigin(state) {
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verifySignedState(state, secret) {
   if (!state || typeof state !== "string") return null;
-  if (!state.startsWith("return_to:")) return null;
-  const raw = state.slice("return_to:".length);
+  if (!secret) return null;
+  const separator = state.lastIndexOf(".");
+  if (separator <= 0) return null;
+  const body = state.slice(0, separator);
+  const signature = state.slice(separator + 1);
+  const expected = createHmac("sha256", secret).update(body).digest("base64url");
+  const supplied = Buffer.from(signature);
+  const wanted = Buffer.from(expected);
+  if (supplied.length !== wanted.length || !timingSafeEqual(supplied, wanted)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    const age = Date.now() - Number(payload.issuedAt);
+    if (!Number.isFinite(age) || age < 0 || age > 10 * 60 * 1000) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function extractLocalReturnOrigin(state) {
+  if (!state || typeof state !== "object") return null;
+  const raw = state.returnTo;
   try {
     const u = new URL(raw);
     if (
@@ -30,8 +52,16 @@ export default async function handler(req, res) {
   const redirectUri = process.env.NOTION_OAUTH_REDIRECT_URI;
 
   const { code, error, state } = req.query || {};
-  const localOrigin = extractLocalReturnOrigin(state);
+  const stateSecret = process.env.NOTION_OAUTH_STATE_SECRET || process.env.NOTION_OAUTH_CLIENT_SECRET;
+  const verifiedState = verifySignedState(state, stateSecret);
+  const localOrigin = extractLocalReturnOrigin(verifiedState);
   const settingsBase = localOrigin ? `${localOrigin}/settings` : "/settings";
+
+  if (stateSecret && (!state || !verifiedState)) {
+    return res.redirect(
+      `${settingsBase}?notion_error=${encodeURIComponent("Invalid or expired OAuth state.")}#notion`,
+    );
+  }
 
   if (!clientId || !clientSecret || !redirectUri) {
     return res.redirect(

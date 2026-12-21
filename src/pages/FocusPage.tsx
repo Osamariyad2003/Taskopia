@@ -46,6 +46,8 @@ export default function FocusPage() {
   const healthRef = useRef(100);
   const remainRef = useRef(0);
   const awayRef = useRef(false);
+  const startedAtRef = useRef(0);
+  const resumeCheckedRef = useRef(false);
 
   const currentSize = SIZES[sizeIdx];
   const ws = getWorkspace(state.workspace);
@@ -55,21 +57,25 @@ export default function FocusPage() {
       clearInterval(intervalRef.current);
       intervalRef.current = 0;
     }
+    sessionStorage.removeItem("taskopia_active_focus");
   }, []);
 
-  const endSession = useCallback((completed: boolean) => {
+  const endSession = useCallback((completed: boolean, override?: { size: Size; category: BuildCategory; custom?: BuildingCustom }) => {
     cleanup();
     const finalHealth = healthRef.current;
     const duration = totalRef.current - remainRef.current;
+    const sessionSize = override?.size || currentSize;
+    const sessionCategory = override?.category || category;
+    const sessionCustom = override?.custom || custom;
 
     if (completed && finalHealth > 0 && ws) {
-      const label = category === "office" ? ws.objects[currentSize] : CATEGORY_INFO[category].label;
-      buildTask(`Focus: ${Math.round(duration / 60)}min ${label}`, currentSize, {
-        category,
-        custom,
+      const label = sessionCategory === "office" ? ws.objects[sessionSize] : CATEGORY_INFO[sessionCategory].label;
+      buildTask(`Focus: ${Math.round(duration / 60)}min ${label}`, sessionSize, {
+        category: sessionCategory,
+        custom: sessionCustom,
         source: "focus",
       });
-      dispatch({ type: "ADD_FOCUS_SESSION", duration, size: currentSize, health: finalHealth });
+      dispatch({ type: "ADD_FOCUS_SESSION", duration, size: sessionSize, health: finalHealth });
       toast(`Focus complete! ${label} built.`, "ok");
     } else {
       toast("Focus abandoned. Landmark crumbled.", "err");
@@ -82,20 +88,40 @@ export default function FocusPage() {
     awayRef.current = false;
   }, [cleanup, ws, currentSize, category, custom, buildTask, dispatch, toast]);
 
-  const startSession = useCallback(() => {
+  const startSession = useCallback((override?: { startedAt?: number; duration: number; size: Size; category: BuildCategory; custom?: BuildingCustom }) => {
     if (!ws) return;
-    const dur = DURATIONS[durIdx].secs;
+    const dur = override?.duration || DURATIONS[durIdx].secs;
+    const sessionSize = override?.size || SIZES[sizeIdx];
+    const sessionCategory = override?.category || category;
+    const sessionCustom = override?.custom || custom;
+    if (override) {
+      setSizeIdx(SIZES.indexOf(sessionSize));
+      setCategory(sessionCategory);
+      setCustom(sessionCustom);
+    }
     totalRef.current = dur;
     remainRef.current = dur;
+    startedAtRef.current = override?.startedAt && Number.isFinite(override.startedAt)
+      ? override.startedAt
+      : Date.now();
     healthRef.current = 100;
     awayRef.current = false;
     setRemaining(dur);
     setHealth(100);
     setAway(false);
     setActive(true);
+    sessionStorage.setItem("taskopia_active_focus", JSON.stringify({
+      startedAt: startedAtRef.current,
+      duration: dur,
+      size: sessionSize,
+      category: sessionCategory,
+      custom: sessionCustom,
+      health: 100,
+    }));
 
     intervalRef.current = window.setInterval(() => {
-      remainRef.current -= 1;
+      const elapsedSeconds = Math.floor((Date.now() - startedAtRef.current) / 1000);
+      remainRef.current = Math.max(0, totalRef.current - elapsedSeconds);
       setRemaining(remainRef.current);
 
       if (awayRef.current) {
@@ -105,10 +131,39 @@ export default function FocusPage() {
       }
       setHealth(healthRef.current);
 
-      if (healthRef.current <= 0) { endSession(false); return; }
-      if (remainRef.current <= 0) { endSession(true); }
+      if (healthRef.current <= 0) { endSession(false, override ? { size: sessionSize, category: sessionCategory, custom: sessionCustom } : undefined); return; }
+      if (remainRef.current <= 0) { endSession(true, override ? { size: sessionSize, category: sessionCategory, custom: sessionCustom } : undefined); }
     }, 1000);
-  }, [durIdx, ws, endSession]);
+  }, [durIdx, ws, endSession, category, sizeIdx, custom]);
+
+  useEffect(() => {
+    if (resumeCheckedRef.current || !ws) return;
+    resumeCheckedRef.current = true;
+    try {
+      const raw = sessionStorage.getItem("taskopia_active_focus");
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (
+        !saved ||
+        !Number.isFinite(saved.startedAt) ||
+        !Number.isFinite(saved.duration) ||
+        !SIZES.includes(saved.size) ||
+        typeof saved.category !== "string"
+      ) {
+        sessionStorage.removeItem("taskopia_active_focus");
+        return;
+      }
+      startSession({
+        startedAt: saved.startedAt,
+        duration: saved.duration,
+        size: saved.size,
+        category: saved.category,
+        custom: saved.custom,
+      });
+    } catch {
+      sessionStorage.removeItem("taskopia_active_focus");
+    }
+  }, [ws, startSession]);
 
   useEffect(() => {
     if (!active) return;
@@ -222,7 +277,7 @@ export default function FocusPage() {
               </div>
             </div>
 
-            <button className="focus-start-big" onClick={startSession}>
+            <button className="focus-start-big" onClick={() => startSession()}>
               Start Focus Session
             </button>
 

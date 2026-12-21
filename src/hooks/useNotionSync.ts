@@ -17,6 +17,8 @@ interface SyncResult {
   ok: boolean;
   count: number;
   tasks: NotionTask[];
+  partial?: boolean;
+  warnings?: Array<{ databaseId: string; message: string }>;
 }
 
 const THEME_CATEGORY_MAP: Record<string, BuildCategory> = {
@@ -55,7 +57,7 @@ export function useNotionSync() {
         fetchAllPages({ silent: true, maxPages: 12 }).catch(() => []),
       ]);
 
-      if (!resp.ok) {
+      if (!resp.ok && resp.status !== 207) {
         const err = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
         throw new Error(err.error || err.message || `Sync failed (${resp.status})`);
       }
@@ -63,6 +65,9 @@ export function useNotionSync() {
       const data: SyncResult = await resp.json();
       if (!data.ok || !Array.isArray(data.tasks)) {
         throw new Error("Invalid response from sync API");
+      }
+      if (data.partial) {
+        toast(`Notion sync completed partially (${data.warnings?.length || 0} database warning(s))`, "warn");
       }
 
       const newTasks = data.tasks.filter(

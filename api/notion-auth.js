@@ -7,6 +7,18 @@
 
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
+import { createHmac, randomBytes } from "node:crypto";
+
+function createSignedState(payload, secret) {
+  if (!secret) return "";
+  const body = Buffer.from(JSON.stringify({
+    ...payload,
+    nonce: randomBytes(18).toString("base64url"),
+    issuedAt: Date.now(),
+  })).toString("base64url");
+  const signature = createHmac("sha256", secret).update(body).digest("base64url");
+  return `${body}.${signature}`;
+}
 
 function isLocalOrigin(raw) {
   if (!raw || typeof raw !== "string") return false;
@@ -69,9 +81,11 @@ export default async function handler(req, res) {
   }
 
   const returnTo = req.query?.return_to || "";
-  const state =
-    req.query?.state ||
-    (isLocalOrigin(returnTo) ? `return_to:${new URL(returnTo).origin}` : "");
+  const stateSecret = process.env.NOTION_OAUTH_STATE_SECRET || process.env.NOTION_OAUTH_CLIENT_SECRET;
+  const state = req.query?.state || createSignedState(
+    isLocalOrigin(returnTo) ? { returnTo: new URL(returnTo).origin } : {},
+    stateSecret,
+  );
 
   const params = new URLSearchParams({
     client_id: clientId,

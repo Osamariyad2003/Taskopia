@@ -8,7 +8,7 @@ const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env, _ctx) {
     const origin = env.ALLOWED_ORIGIN || "*";
     const cors = {
       "Access-Control-Allow-Origin": origin,
@@ -37,7 +37,7 @@ export default {
       const tasks = pages.map((p) => normalize(p, PROP)).filter((t) => t && t.title);
       return json({ ok: true, count: tasks.length, tasks }, 200, {
         ...cors,
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+        "Cache-Control": "private, no-store",
       });
     } catch (err) {
       return json({ error: "Sync failed", message: String(err?.message || err) }, 502, cors);

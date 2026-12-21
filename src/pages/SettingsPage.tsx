@@ -5,7 +5,7 @@ import { useToast } from "../ToastContext";
 import { usePhoneView } from "../PhoneViewContext";
 import CarCustomizer from "../components/CarCustomizer";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
-import { defaultState, getWorkspace } from "../utils";
+import { getWorkspace } from "../utils";
 import { useNotionSync } from "../hooks/useNotionSync";
 import { useNotionOAuth, type NotionServerStatus } from "../hooks/useNotionOAuth";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -18,7 +18,6 @@ export default function SettingsPage() {
   const toast = useToast();
   const location = useLocation();
   const notionSectionRef = useRef<HTMLElement | null>(null);
-  const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [createCityOpen, setCreateCityOpen] = useState(false);
   const [deletingCityId, setDeletingCityId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -54,39 +53,6 @@ export default function SettingsPage() {
       notionSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [location.hash]);
-
-  function handleExport() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "taskopia-backup.json";
-    a.click();
-    URL.revokeObjectURL(url);
-    toast("Data exported", "ok");
-  }
-
-  function handleImport() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result as string);
-          dispatch({ type: "IMPORT", state: { ...defaultState(), ...parsed } });
-          toast("Data imported successfully", "ok");
-        } catch {
-          toast("Invalid file format", "err");
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  }
 
   return (
     <div className="settings-page">
@@ -444,31 +410,6 @@ export default function SettingsPage() {
         </section>
 
         <section className="settings-section glass">
-          <h3>Data</h3>
-          <p className="section-desc">Export your data for backup, import from a previous backup, or reset everything.</p>
-          <div className="settings-data-actions">
-            <button className="ghost" onClick={handleExport}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Export Backup
-            </button>
-            <button className="ghost" onClick={handleImport}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              Import Backup
-            </button>
-            <button className="ghost danger" onClick={() => setShowConfirmReset(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="16" height="16">
-                <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-              </svg>
-              Reset Everything
-            </button>
-          </div>
-        </section>
-
-        <section className="settings-section glass">
           <h3>About</h3>
           <div className="about-info">
             <p><strong>Taskopia</strong> — Your productivity builds a living city.</p>
@@ -483,17 +424,6 @@ export default function SettingsPage() {
           </div>
         </section>
       </div>
-
-      {showConfirmReset && (
-        <ConfirmDialog
-          title="Reset everything?"
-          message="This will delete all cities, tasks, landmarks, and progress. This cannot be undone."
-          confirmLabel="Reset"
-          danger
-          onConfirm={() => { dispatch({ type: "RESET" }); setShowConfirmReset(false); toast("Everything reset", "warn"); }}
-          onCancel={() => setShowConfirmReset(false)}
-        />
-      )}
 
       {deletingCityId && (
         <ConfirmDialog

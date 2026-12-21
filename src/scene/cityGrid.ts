@@ -562,7 +562,7 @@ export function getStreetPropPositionsForBlocks(
   for (const b of blocks) {
     const cx = b.bx * BLOCK_STRIDE;
     const cz = b.bz * BLOCK_STRIDE;
-    const sw = halfB + STREET_W / 2 + 1;
+    const sw = halfB + STREET_W / 2 + 0.8;
     const myEpic = epicOwners.get(`${b.bx},${b.bz}`);
 
     for (const corner of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {

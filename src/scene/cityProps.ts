@@ -108,18 +108,31 @@ export function buildStreetLights(positions: { x: number; z: number }[]): THREE.
       new THREE.BoxGeometry(1.2, 0.06, 0.06),
       mat(LAMP_POST_COLOR, { rough: 0.6, metal: 0.3 })
     );
-    arm.position.set(p.x + 0.5, 3.4, p.z);
+    const usesXAxis = Math.abs(p.x) >= Math.abs(p.z);
+    if (usesXAxis) {
+      arm.rotation.y = 0;
+      arm.position.set(p.x - Math.sign(p.x) * 0.5, 3.4, p.z);
+      arm.scale.x = 1;
+    } else {
+      arm.rotation.y = Math.PI / 2;
+      arm.position.set(p.x, 3.4, p.z - Math.sign(p.z) * 0.5);
+      arm.scale.x = 1;
+    }
     group.add(arm);
 
     const bulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.18, 10, 8),
       mat(LAMP_GLOW, { rough: 0.3, emissive: LAMP_GLOW, emissiveI: 0.8 })
     );
-    bulb.position.set(p.x + 1.0, 3.3, p.z);
-    group.add(bulb);
-
     const light = new THREE.PointLight(LAMP_GLOW, 0.4, 12, 2);
-    light.position.set(p.x + 1.0, 3.2, p.z);
+    if (usesXAxis) {
+      bulb.position.set(p.x - Math.sign(p.x) * 1.0, 3.3, p.z);
+      light.position.set(p.x - Math.sign(p.x) * 1.0, 3.2, p.z);
+    } else {
+      bulb.position.set(p.x, 3.3, p.z - Math.sign(p.z) * 1.0);
+      light.position.set(p.x, 3.2, p.z - Math.sign(p.z) * 1.0);
+    }
+    group.add(bulb);
     group.add(light);
   }
 

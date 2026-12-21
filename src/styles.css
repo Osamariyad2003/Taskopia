@@ -1052,6 +1052,88 @@ p { margin: 0; line-height: 1.55; }
 .ws-select-city { font-size: 11px; color: var(--accent); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-select-desc { display: none; }
 
+/* Compact settings cards */
+.settings-page {
+  max-width: 860px;
+  padding-top: 18px;
+  padding-bottom: 24px;
+}
+.settings-header {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+}
+.settings-header h1 {
+  font-size: 28px;
+}
+.settings-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.settings-sections {
+  gap: 8px;
+  align-items: start;
+}
+.settings-section {
+  padding: 14px;
+  gap: 8px;
+}
+.settings-section h3 {
+  font-size: 15px;
+}
+.settings-section .section-desc {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.ws-section-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ws-section-label {
+  margin-bottom: 4px;
+  font-size: 10.5px;
+}
+.ws-select-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ws-select-card {
+  min-height: 58px;
+  height: 58px;
+  padding: 7px 8px;
+  gap: 3px;
+  border-radius: 8px;
+}
+.ws-select-colors {
+  margin-bottom: 0;
+}
+.ws-color-dot {
+  width: 8px;
+  height: 8px;
+}
+.ws-select-card strong {
+  font-size: 12px;
+  line-height: 1.1;
+}
+.ws-select-city {
+  font-size: 10.5px;
+  line-height: 1.1;
+}
+.settings-toggles {
+  gap: 6px;
+}
+.settings-toggle {
+  min-height: 54px;
+  padding: 7px 9px;
+}
+.settings-toggle strong {
+  font-size: 13px;
+}
+.settings-toggle span {
+  font-size: 11.5px;
+}
+
 .settings-toggles { display: flex; flex-direction: column; gap: 8px; }
 .settings-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -5773,7 +5855,7 @@ p { margin: 0; line-height: 1.55; }
 }
 
 @media (max-width: 420px) {
-  .ws-select-grid { grid-template-columns: 1fr; }
+  .ws-select-grid { grid-template-columns: 1fr 1fr; }
   .analytics-top-stats { grid-template-columns: 1fr; }
   .focus-active-ring { width: 210px; height: 210px; }
   .focus-big-time { font-size: 38px; }

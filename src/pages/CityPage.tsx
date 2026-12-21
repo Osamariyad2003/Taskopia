@@ -8,7 +8,7 @@ import { SIZE_SCORE, SIZE_CO2 } from "../constants";
 import WorldScene, { useSceneAPI, panCameraTo, type CarTelemetry } from "../scene/WorldScene";
 import { CAR_COLORS } from "../scene/playerCar";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
-import { CITY_SECTIONS, getSectionCenter, getSectionForCategory, type CitySection } from "../scene/cityGrid";
+import { getSectionForCategory } from "../scene/cityGrid";
 import BuildForm from "../components/BuildForm";
 import HUD from "../components/HUD";
 import RecentTasks from "../components/RecentTasks";
@@ -39,7 +39,6 @@ export default function CityPage() {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [forestBuildOpen, setForestBuildOpen] = useState(false);
   const [forestControlsOpen, setForestControlsOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<CitySection["id"] | "all">("all");
   const [createCityOpen, setCreateCityOpen] = useState(false);
   const [hoveredInfo, setHoveredInfo] = useState<{ task: BuiltTask; x: number; y: number } | null>(null);
   const [editingDetails, setEditingDetails] = useState<{ id: string; text: string; notes: string } | null>(null);
@@ -264,30 +263,6 @@ export default function CityPage() {
     }
   }
 
-  function jumpToSection(secId: CitySection["id"] | "all") {
-    setActiveSection(secId);
-    const api = sceneApi.current;
-    if (!api) return;
-    if (humanView) {
-      api.exitHumanView();
-      setHumanView(false);
-    }
-    if (secId === "all") {
-      applyPreset("iso");
-      return;
-    }
-    const sec = CITY_SECTIONS.find((s) => s.id === secId);
-    if (!sec) return;
-    const secItems = state.built.filter((b) => sec.categories.includes(b.category || "office"));
-    const center = secItems.length > 0
-      ? {
-          x: secItems.reduce((sum, b) => sum + b.x, 0) / secItems.length,
-          z: secItems.reduce((sum, b) => sum + b.z, 0) / secItems.length,
-        }
-      : getSectionCenter(sec);
-    panCameraTo(api, center.x, center.z, state.settings.reducedMotion);
-  }
-
   function toggleAutoRotate() {
     const next = !autoRotate;
     setAutoRotate(next);
@@ -325,7 +300,6 @@ export default function CityPage() {
                   onClick={() => {
                     dispatch({ type: "SWITCH_CITY", id: c.id });
                     setSelectedId(null);
-                    setActiveSection("all");
                   }}
                   title={`${c.name} (${cWs?.city || c.workspace})`}
                 >
@@ -447,64 +421,10 @@ export default function CityPage() {
               </div>
             </div>
 
-            <div className="forest-stats-strip">
-              <span className="forest-stat-chip">Lv.{state.level}</span>
-              <span className="forest-stat-chip accent">⚡ {state.score.toLocaleString()} pts</span>
-              <span className="forest-stat-chip">🌱 {state.co2}g CO₂</span>
-            </div>
-
-            <div className="forest-district-strip" role="group" aria-label="City districts">
-              <button
-                type="button"
-                className={`forest-dist-pill${activeSection === "all" ? " active" : ""}`}
-                onClick={() => jumpToSection("all")}
-              >
-                All City
-              </button>
-              {CITY_SECTIONS.map((sec) => {
-                const secCount = state.built.filter((b) => sec.categories.includes(b.category || "office")).length;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    className={`forest-dist-pill${activeSection === sec.id ? " active" : ""}`}
-                    onClick={() => jumpToSection(sec.id)}
-                  >
-                    {sec.label}
-                    {secCount > 0 && <small>{secCount}</small>}
-                  </button>
-                );
-              })}
-            </div>
           </div>
         ) : (
           <div className="city-top-overlay">
             <div className="city-top-left">
-              <div className="city-section-bar glass" role="group" aria-label="City sections">
-                <button
-                  type="button"
-                  className={`city-pill-btn${activeSection === "all" ? " active" : ""}`}
-                  onClick={() => jumpToSection("all")}
-                >
-                  All City
-                </button>
-                {CITY_SECTIONS.map((sec) => {
-                  const secCount = state.built.filter((b) => sec.categories.includes(b.category || "office")).length;
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      className={`city-pill-btn${activeSection === sec.id ? " active" : ""}`}
-                      onClick={() => jumpToSection(sec.id)}
-                      title={`${sec.label}: ${sec.subtitle}`}
-                    >
-                      {sec.label}
-                      {secCount > 0 && <span className="city-sec-count">{secCount}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-
               {selectedTask && !relocatingTask && ws && (
                 <div className="scene-inspector glass">
                   <div className="si-head">
@@ -719,22 +639,6 @@ export default function CityPage() {
             <div className="city-top-bar glass">
               <button
                 type="button"
-                className="city-pill-btn"
-                onClick={() => setCreateCityOpen(true)}
-                title={`Active: ${activeCity?.name || ws?.city || "City"} — Create another city`}
-              >
-                + New City
-              </button>
-              <button
-                type="button"
-                className={`city-pill-btn city-panel-toggle${mobilePanelOpen ? " active" : ""}`}
-                onClick={() => setMobilePanelOpen((v) => !v)}
-                title="Show city buildings & stats"
-              >
-                Buildings ({state.built.length})
-              </button>
-              <button
-                type="button"
                 className={`city-pill-btn${carView ? " active" : ""}`}
                 onClick={() => toggleCarView()}
                 title="Drive a 3D car through your city streets"
@@ -747,37 +651,8 @@ export default function CityPage() {
                 onClick={() => toggleHumanView()}
                 title="Walk through your city at eye level"
               >
-                🚶 Human View
+                🚶 Human
               </button>
-              <button
-                type="button"
-                className={`city-pill-btn${showLabels ? " active" : ""}`}
-                onClick={toggleLabels}
-                title="Toggle floating building names"
-              >
-                {showLabels ? "Names: On" : "Names: Off"}
-              </button>
-              {!humanView && (
-                <button
-                  type="button"
-                  className={`city-pill-btn${autoRotate ? " active" : ""}`}
-                  onClick={toggleAutoRotate}
-                  title="Toggle camera orbit"
-                >
-                  {autoRotate ? "Orbit: On" : "Orbit: Off"}
-                </button>
-              )}
-              <button
-                type="button"
-                className={`city-pill-btn${state.settings.night ? " active" : ""}`}
-                onClick={() => dispatch({ type: "SET_SETTING", key: "night", value: !state.settings.night })}
-                title="Toggle Day / Night"
-              >
-                {state.settings.night ? "Night" : "Day"}
-              </button>
-              <button type="button" className="city-pill-btn" onClick={() => applyPreset("top")}>Top</button>
-              <button type="button" className="city-pill-btn" onClick={() => applyPreset("street")}>Street</button>
-              <button type="button" className="city-pill-btn" onClick={() => applyPreset("iso")}>Iso</button>
             </div>
           </div>
         )}
@@ -1118,7 +993,6 @@ export default function CityPage() {
           onClose={() => setCreateCityOpen(false)}
           onCreated={() => {
             setSelectedId(null);
-            setActiveSection("all");
           }}
         />
       )}

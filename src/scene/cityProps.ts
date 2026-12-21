@@ -66,7 +66,7 @@ export function buildRoads(roads: Road[]): THREE.Group {
     }
 
     // sidewalks on each side
-    const swW = 0.9;
+    const swW = 1.6;
     for (const side of [-1, 1]) {
       let sx: number, sz: number, sWidth: number, sDepth: number;
       if (r.vertical) {

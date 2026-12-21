@@ -243,3 +243,7 @@ export const WORKSPACES: Workspace[] = [
     objects: { small: "Relay Dish", medium: "Telemetry Lab", large: "Starlight Dome", epic: "Orbital Array" },
   },
 ];
+
+export const FEATURED_WORKSPACES = WORKSPACES.filter((workspace) =>
+  ["developer", "founder", "writer", "designer", "wellness", "eco"].includes(workspace.id),
+);

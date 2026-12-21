@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../store";
-import { WORKSPACES, WORKSPACE_SECTIONS, BUILDING_PRESETS } from "../constants";
+import { WORKSPACES, FEATURED_WORKSPACES, WORKSPACE_SECTIONS, BUILDING_PRESETS } from "../constants";
 import BuildingPreview3D from "../components/BuildingPreview3D";
 import type { Workspace } from "../types";
 
@@ -31,12 +31,12 @@ export default function LandingPage() {
   const [selectedWs, setSelectedWs] = useState(state.workspace || "developer");
   const [sectionFilter, setSectionFilter] = useState<"all" | Workspace["section"]>("all");
 
-  const activeWs = WORKSPACES.find((w) => w.id === selectedWs) || WORKSPACES[0];
+  const activeWs = FEATURED_WORKSPACES.find((w) => w.id === selectedWs) || FEATURED_WORKSPACES[0];
   const hasStarted = Boolean(state.workspace);
   const filteredWorkspaces = sectionFilter === "all"
-    ? WORKSPACES
-    : WORKSPACES.filter((w) => w.section === sectionFilter);
-  const heroPreviewList = sectionFilter === "all" ? WORKSPACES.slice(0, 6) : filteredWorkspaces;
+    ? FEATURED_WORKSPACES
+    : FEATURED_WORKSPACES.filter((w) => w.section === sectionFilter);
+  const heroPreviewList = sectionFilter === "all" ? FEATURED_WORKSPACES : filteredWorkspaces;
 
   function startWithWorkspace(wsId: string) {
     if (state.workspace === wsId) { navigate("/"); return; }
@@ -143,7 +143,7 @@ export default function LandingPage() {
               <svg viewBox="0 0 16 16" fill="none" width="14" height="14" style={{verticalAlign: "text-bottom"}}>
                 <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm3.3 5.7-4 4a.5.5 0 0 1-.7 0l-2-2a.5.5 0 0 1 .7-.7L7 9.6l3.6-3.6a.5.5 0 0 1 .7.7Z" fill="currentColor" opacity="0.5"/>
               </svg>
-              {" "}No sign-up · 12 themes · Saved locally
+              {" "}No sign-up · 6 themes · Saved locally
             </p>
           </div>
 
@@ -327,7 +327,7 @@ export default function LandingPage() {
         <RevealSection>
           <section id="styles" className="lp-section">
             <div className="lp-section-head">
-              <span className="lp-eyebrow">12 themes</span>
+              <span className="lp-eyebrow">6 themes</span>
               <h2>Choose your world.</h2>
             </div>
 
@@ -339,9 +339,9 @@ export default function LandingPage() {
                 className={`lp-section-tab${sectionFilter === "all" ? " active" : ""}`}
                 onClick={() => setSectionFilter("all")}
               >
-                All ({WORKSPACES.length})
+                All ({FEATURED_WORKSPACES.length})
               </button>
-              {WORKSPACE_SECTIONS.map((sec) => (
+              {WORKSPACE_SECTIONS.filter((sec) => FEATURED_WORKSPACES.some((ws) => ws.section === sec.id)).map((sec) => (
                 <button
                   key={sec.id}
                   type="button"
@@ -360,7 +360,7 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-ws-grid">
-              {filteredWorkspaces.map((ws) => {
+              {(sectionFilter === "all" ? FEATURED_WORKSPACES : filteredWorkspaces.filter((ws) => FEATURED_WORKSPACES.some((featured) => featured.id === ws.id))).map((ws) => {
                 const secLabel = WORKSPACE_SECTIONS.find((s) => s.id === ws.section)?.label || ws.section;
                 return (
                   <button

@@ -4,7 +4,8 @@ import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { usePhoneView } from "../PhoneViewContext";
 import CarCustomizer from "../components/CarCustomizer";
-import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
+import HumanCustomizer from "../components/HumanCustomizer";
+import { FEATURED_WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { getWorkspace } from "../utils";
 import { useNotionSync } from "../hooks/useNotionSync";
 import { useNotionOAuth, type NotionServerStatus } from "../hooks/useNotionOAuth";
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   const [showTokenInput, setShowTokenInput] = useState(false);
   const [manualToken, setManualToken] = useState("");
   const [carCustomizerOpen, setCarCustomizerOpen] = useState(false);
+  const [humanCustomizerOpen, setHumanCustomizerOpen] = useState(false);
   const { sync, syncing, lastError, lastSyncAt, isConnected } = useNotionSync();
   const {
     connection,
@@ -171,11 +173,11 @@ export default function SettingsPage() {
           <h3>City Theme</h3>
           <p className="section-desc">Choose a style for buildings and the skyline.</p>
           <div className="ws-section-groups">
-            {WORKSPACE_SECTIONS.map((sec) => (
+            {WORKSPACE_SECTIONS.filter((sec) => FEATURED_WORKSPACES.some((ws) => ws.section === sec.id)).map((sec) => (
               <div key={sec.id} className="ws-section-group">
                 <div className="ws-section-label">{sec.label}</div>
                 <div className="ws-select-grid">
-                  {WORKSPACES.filter((ws) => ws.section === sec.id).map((ws) => (
+                  {FEATURED_WORKSPACES.filter((ws) => ws.section === sec.id).map((ws) => (
                     <button
                       key={ws.id}
                       className={`ws-select-card${ws.id === state.workspace ? " active" : ""}`}
@@ -256,6 +258,25 @@ export default function SettingsPage() {
               />
             </label>
           )}
+        </section>
+
+        <section className="settings-section glass">
+          <div className="settings-section-head">
+            <div>
+              <h3>Human View</h3>
+              <p className="section-desc">Customize walking mode.</p>
+            </div>
+          </div>
+          <button type="button" className="car-settings-card" onClick={() => setHumanCustomizerOpen(true)}>
+            <span className="human-settings-mini">
+              <i />
+            </span>
+            <span className="car-settings-summary">
+              <strong>{state.settings.humanHeight} height</strong>
+              <span>{state.settings.humanOutfit} outfit · {state.settings.humanSpeed}</span>
+            </span>
+            <span className="car-settings-edit">Customize →</span>
+          </button>
         </section>
 
         <section id="notion" ref={notionSectionRef} className="settings-section glass">
@@ -444,6 +465,7 @@ export default function SettingsPage() {
 
       {notionPickerOpen && <NotionPagePickerModal onClose={() => setNotionPickerOpen(false)} />}
       {carCustomizerOpen && <CarCustomizer onClose={() => setCarCustomizerOpen(false)} />}
+      {humanCustomizerOpen && <HumanCustomizer onClose={() => setHumanCustomizerOpen(false)} />}
     </div>
   );
 }

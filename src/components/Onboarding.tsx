@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useStore } from "../store";
-import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
+import { FEATURED_WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 
 function Confetti({ active }: { active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -311,8 +311,8 @@ export default function Onboarding() {
 
   const filteredWorkspaces =
     sectionFilter === "all"
-      ? WORKSPACES
-      : WORKSPACES.filter((w) => w.section === sectionFilter);
+      ? FEATURED_WORKSPACES
+      : FEATURED_WORKSPACES.filter((w) => w.section === sectionFilter);
 
   const goTo = useCallback(
     (next: number, dir: "next" | "prev") => {
@@ -465,7 +465,7 @@ export default function Onboarding() {
           >
             All
           </button>
-          {WORKSPACE_SECTIONS.map((sec) => (
+          {WORKSPACE_SECTIONS.filter((sec) => FEATURED_WORKSPACES.some((ws) => ws.section === sec.id)).map((sec) => (
             <button
               key={sec.id}
               type="button"

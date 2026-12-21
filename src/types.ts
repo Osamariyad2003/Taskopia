@@ -83,6 +83,12 @@ export interface AppSettings {
   carCamera: "chase" | "hood";
   carSize: "compact" | "standard" | "large";
   carSpeed: "cruise" | "sport" | "turbo";
+  carAccent: string;
+  carStyle: "sleek" | "classic" | "sport";
+  humanOutfit: "green" | "blue" | "amber" | "violet";
+  humanSkin: "fair" | "tan" | "brown" | "deep";
+  humanHeight: "short" | "standard" | "tall";
+  humanSpeed: "walk" | "brisk" | "run";
 }
 
 export interface CityProfile {

@@ -14,6 +14,7 @@ import HUD from "../components/HUD";
 import RecentTasks from "../components/RecentTasks";
 import LevelUp from "../components/LevelUp";
 import BuildingCustomizer from "../components/BuildingCustomizer";
+import HumanViewControls from "../components/HumanViewControls";
 import CreateCityModal from "../components/CreateCityModal";
 import NotionTaskDrawer, { type NotionDrawerTarget } from "../components/NotionTaskDrawer";
 import type { BuiltTask } from "../types";
@@ -785,17 +786,11 @@ export default function CityPage() {
         {isPhoneView ? (
           <>
             {humanView && (
-              <div className="forest-human-bar glass">
-                <div className="human-hud-controls">
-                  <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, -1)} title="Strafe Left">←</button>
-                  <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(1, 0)} title="Walk Forward">↑</button>
-                  <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(-1, 0)} title="Walk Back">↓</button>
-                  <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, 1)} title="Strafe Right">→</button>
-                </div>
-                <button type="button" className="ghost danger" style={{ height: 34, fontSize: 12, padding: "0 12px" }} onClick={() => toggleHumanView()}>
-                  Exit Walk
-                </button>
-              </div>
+              <HumanViewControls
+                compact
+                onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
+                onExit={() => toggleHumanView()}
+              />
             )}
 
             {!selectedTask && !relocatingTask && !humanView && !carView && (
@@ -950,21 +945,10 @@ export default function CityPage() {
           <div className="city-bottom-overlay">
             <div className="city-bottom-left">
               {humanView && (
-                <div className="human-hud glass">
-                  <div className="human-hud-info">
-                    <strong>🚶 Human View</strong>
-                    <span>WASD / Arrows to walk · Drag to look · Shift to sprint · Esc to exit</span>
-                  </div>
-                  <div className="human-hud-controls">
-                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, -1)} title="Strafe Left">←</button>
-                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(1, 0)} title="Walk Forward">↑</button>
-                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(-1, 0)} title="Walk Back">↓</button>
-                    <button type="button" className="human-step-btn" onClick={() => sceneApi.current?.stepHuman(0, 1)} title="Strafe Right">→</button>
-                    <button type="button" className="ghost danger" style={{ height: 34, fontSize: 12, padding: "0 12px" }} onClick={() => toggleHumanView()}>
-                      Exit Human View
-                    </button>
-                  </div>
-                </div>
+                <HumanViewControls
+                  onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
+                  onExit={() => toggleHumanView()}
+                />
               )}
               <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
                 <BuildForm sceneApi={sceneApi} humanView={humanView} />

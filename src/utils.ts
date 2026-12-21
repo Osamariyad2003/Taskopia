@@ -126,6 +126,12 @@ export function defaultState(): AppState {
       carCamera: "chase",
       carSize: "standard",
       carSpeed: "sport",
+      carAccent: "#d8e0e8",
+      carStyle: "sleek",
+      humanOutfit: "green",
+      humanSkin: "tan",
+      humanHeight: "standard",
+      humanSpeed: "brisk",
     },
     focusSessions: [],
   };

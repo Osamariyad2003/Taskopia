@@ -17,6 +17,8 @@ export interface PlayerCarRig {
   frontRightPivot: THREE.Group;
   wheels: THREE.Object3D[];
   setColor: (hex: string) => void;
+  setAccent: (hex: string) => void;
+  setStyle: (style: "sleek" | "classic" | "sport") => void;
   setBraking: (braking: boolean) => void;
   setNightLights: (night: boolean) => void;
 }
@@ -237,10 +239,12 @@ export function buildPlayerCar(initialHex = "#009e5c"): PlayerCarRig {
   wing.position.set(0, 1.1, -1.7);
   wing.castShadow = true;
   bodyGroup.add(wing);
+  const wingParts: THREE.Object3D[] = [wing];
   for (const sx of [-0.55, 0.55]) {
     const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.1), trimMat);
     strut.position.set(sx, 0.97, -1.68);
     bodyGroup.add(strut);
+    wingParts.push(strut);
   }
 
   // Real headlight beams (visible at night)
@@ -351,6 +355,14 @@ export function buildPlayerCar(initialHex = "#009e5c"): PlayerCarRig {
     wheels,
     setColor(hex: string) {
       bodyMat.color.set(hex);
+    },
+    setAccent(hex: string) {
+      trimMat.color.set(hex);
+    },
+    setStyle(style: "sleek" | "classic" | "sport") {
+      const visible = style !== "classic";
+      for (const part of wingParts) part.visible = visible;
+      wing.scale.y = style === "sport" ? 1.35 : style === "sleek" ? 0.72 : 1;
     },
     setBraking(braking: boolean) {
       tailMat.emissiveIntensity = braking ? 2.6 : 0.55;

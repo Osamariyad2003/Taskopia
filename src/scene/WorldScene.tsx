@@ -303,6 +303,22 @@ export default function WorldScene({
     nightRef.current = Boolean(state.settings.night);
     carRef.current.rig?.setNightLights(nightRef.current);
   }, [state.settings.night]);
+  useEffect(() => {
+    carRef.current.rig?.setAccent(state.settings.carAccent);
+  }, [state.settings.carAccent]);
+  useEffect(() => {
+    carRef.current.rig?.setStyle(state.settings.carStyle);
+  }, [state.settings.carStyle]);
+  const humanProfileRef = useRef({
+    height: state.settings.humanHeight,
+    speed: state.settings.humanSpeed,
+  });
+  useEffect(() => {
+    humanProfileRef.current = {
+      height: state.settings.humanHeight,
+      speed: state.settings.humanSpeed,
+    };
+  }, [state.settings.humanHeight, state.settings.humanSpeed]);
   const carProfileRef = useRef({
     size: state.settings.carSize,
     speed: state.settings.carSpeed,
@@ -596,6 +612,8 @@ export default function WorldScene({
       disposeCarRig();
       const c = carRef.current;
       const rig = buildPlayerCar(colorHex || "#009e5c");
+      rig.setAccent(state.settings.carAccent);
+      rig.setStyle(state.settings.carStyle);
       const sizeScale = carProfileRef.current.size === "compact"
         ? 0.82
         : carProfileRef.current.size === "large"
@@ -675,7 +693,12 @@ export default function WorldScene({
       if (carRef.current.active) exitCarView();
       const h = humanRef.current;
       h.active = true;
-      h.pos.set(startX ?? 0, 1.65, startZ ?? 12.5);
+      const height = humanProfileRef.current.height === "short"
+        ? 1.48
+        : humanProfileRef.current.height === "tall"
+          ? 1.82
+          : 1.65;
+      h.pos.set(startX ?? 0, height, startZ ?? 12.5);
       h.yaw = -Math.PI / 2;
       h.pitch = 0.05;
       h.bob = 0;
@@ -1237,6 +1260,11 @@ export default function WorldScene({
         }
       } else if (humanRef.current.active) {
         const h = humanRef.current;
+        const baseHumanHeight = humanProfileRef.current.height === "short"
+          ? 1.48
+          : humanProfileRef.current.height === "tall"
+            ? 1.82
+            : 1.65;
         let fwd = 0, str = 0;
         if (h.keys.has("KeyW") || h.keys.has("ArrowUp")) fwd += 1;
         if (h.keys.has("KeyS") || h.keys.has("ArrowDown")) fwd -= 1;
@@ -1246,15 +1274,20 @@ export default function WorldScene({
         if (fwd !== 0 || str !== 0) {
           const len = Math.hypot(fwd, str);
           fwd /= len; str /= len;
-          const speed = (h.keys.has("ShiftLeft") || h.keys.has("ShiftRight")) ? 10 : 5.2;
+          const baseSpeed = humanProfileRef.current.speed === "walk"
+            ? 3.8
+            : humanProfileRef.current.speed === "run"
+              ? 8.2
+              : 5.2;
+          const speed = (h.keys.has("ShiftLeft") || h.keys.has("ShiftRight")) ? baseSpeed * 1.7 : baseSpeed;
           const fx = Math.cos(h.yaw), fz = Math.sin(h.yaw);
           const rx = -fz, rz = fx;
           api.moveHuman((fx * fwd + rx * str) * speed * dt, (fz * fwd + rz * str) * speed * dt);
           h.bob += dt * (speed > 7 ? 12 : 8);
-          h.pos.y = reducedMotionRef.current ? 1.65 : 1.65 + Math.sin(h.bob) * 0.045;
+          h.pos.y = reducedMotionRef.current ? baseHumanHeight : baseHumanHeight + Math.sin(h.bob) * 0.045;
           applyHumanCam(api.camera, h);
-        } else if (h.pos.y !== 1.65) {
-          h.pos.y = 1.65;
+        } else if (h.pos.y !== baseHumanHeight) {
+          h.pos.y = baseHumanHeight;
           applyHumanCam(api.camera, h);
         }
       } else if (!drag.active && autoRotateRef.current) {

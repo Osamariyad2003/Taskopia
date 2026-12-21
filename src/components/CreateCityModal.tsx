@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
+import { FEATURED_WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import type { Workspace } from "../types";
@@ -16,10 +16,10 @@ export default function CreateCityModal({ onClose, onCreated }: Props) {
   const [sectionFilter, setSectionFilter] = useState<"all" | Workspace["section"]>("all");
   const [customName, setCustomName] = useState("");
 
-  const activeTheme = WORKSPACES.find((w) => w.id === selectedWs) || WORKSPACES[0];
+  const activeTheme = FEATURED_WORKSPACES.find((w) => w.id === selectedWs) || FEATURED_WORKSPACES[0];
   const filtered = sectionFilter === "all"
-    ? WORKSPACES
-    : WORKSPACES.filter((w) => w.section === sectionFilter);
+    ? FEATURED_WORKSPACES
+    : FEATURED_WORKSPACES.filter((w) => w.section === sectionFilter);
 
   const defaultSuggestedName = `${activeTheme.city} ${state.cities.length + 1}`;
 
@@ -66,9 +66,9 @@ export default function CreateCityModal({ onClose, onCreated }: Props) {
             className={`lp-section-tab${sectionFilter === "all" ? " active" : ""}`}
             onClick={() => setSectionFilter("all")}
           >
-            All ({WORKSPACES.length})
+            All ({FEATURED_WORKSPACES.length})
           </button>
-          {WORKSPACE_SECTIONS.map((sec) => (
+          {WORKSPACE_SECTIONS.filter((sec) => FEATURED_WORKSPACES.some((ws) => ws.section === sec.id)).map((sec) => (
             <button
               key={sec.id}
               type="button"

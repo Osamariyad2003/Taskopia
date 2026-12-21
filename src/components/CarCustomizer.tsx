@@ -10,6 +10,12 @@ export default function CarCustomizer({ onClose }: Props) {
   const { state, dispatch } = useStore();
   const size = state.settings.carSize;
   const previewScale = size === "compact" ? 0.82 : size === "large" ? 1.18 : 1;
+  const accents = ["#d8e0e8", "#111827", "#d4a853", "#ef4444"];
+  const styles = [
+    { id: "sleek" as const, name: "Sleek", detail: "Clean lines" },
+    { id: "classic" as const, name: "Classic", detail: "Chrome details" },
+    { id: "sport" as const, name: "Sport", detail: "Bold stance" },
+  ];
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -75,6 +81,43 @@ export default function CarCustomizer({ onClose }: Props) {
                   >
                     <strong>{mode === "chase" ? "Chase" : "Hood"}</strong>
                     <span>{mode === "chase" ? "See the road ahead" : "First-person view"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Accent</span>
+              <div className="accent-swatch-row" role="radiogroup" aria-label="Car accent">
+                {accents.map((accent) => (
+                  <button
+                    key={accent}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carAccent === accent}
+                    className={`accent-swatch${state.settings.carAccent === accent ? " active" : ""}`}
+                    style={{ background: accent }}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carAccent", value: accent })}
+                    aria-label={`Accent ${accent}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Style</span>
+              <div className="settings-choice-row three" role="radiogroup" aria-label="Car style">
+                {styles.map((style) => (
+                  <button
+                    key={style.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carStyle === style.id}
+                    className={`settings-choice compact${state.settings.carStyle === style.id ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carStyle", value: style.id })}
+                  >
+                    <strong>{style.name}</strong>
+                    <span>{style.detail}</span>
                   </button>
                 ))}
               </div>

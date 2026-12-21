@@ -154,6 +154,25 @@ export default function CarCustomizer({ onClose }: Props) {
                 ))}
               </div>
             </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Car sound</span>
+              <div className="settings-choice-row" role="radiogroup" aria-label="Car sound">
+                {([true, false] as const).map((enabled) => (
+                  <button
+                    key={String(enabled)}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carSound === enabled}
+                    className={`settings-choice${state.settings.carSound === enabled ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carSound", value: enabled })}
+                  >
+                    <strong>{enabled ? "With sound" : "Without sound"}</strong>
+                    <span>{enabled ? "Engine and tire audio" : "Silent driving"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 

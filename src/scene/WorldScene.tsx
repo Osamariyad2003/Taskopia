@@ -309,6 +309,9 @@ export default function WorldScene({
   useEffect(() => {
     carRef.current.rig?.setStyle(state.settings.carStyle);
   }, [state.settings.carStyle]);
+  useEffect(() => {
+    carRef.current.fx?.setMuted(!state.settings.carSound);
+  }, [state.settings.carSound]);
   const humanProfileRef = useRef({
     height: state.settings.humanHeight,
     speed: state.settings.humanSpeed,
@@ -639,6 +642,7 @@ export default function WorldScene({
       c.shake = 0;
       c.baseFov = 46;
       c.fx = new CarFx(scene);
+      c.fx.setMuted(!state.settings.carSound);
 
       rig.root.position.copy(c.pos);
       rig.root.rotation.y = c.yaw;

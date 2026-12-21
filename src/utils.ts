@@ -128,6 +128,7 @@ export function defaultState(): AppState {
       carSpeed: "sport",
       carAccent: "#d8e0e8",
       carStyle: "sleek",
+      carSound: true,
       humanOutfit: "green",
       humanSkin: "tan",
       humanHeight: "standard",

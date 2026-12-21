@@ -85,6 +85,7 @@ export interface AppSettings {
   carSpeed: "cruise" | "sport" | "turbo";
   carAccent: string;
   carStyle: "sleek" | "classic" | "sport";
+  carSound: boolean;
   humanOutfit: "green" | "blue" | "amber" | "violet";
   humanSkin: "fair" | "tan" | "brown" | "deep";
   humanHeight: "short" | "standard" | "tall";

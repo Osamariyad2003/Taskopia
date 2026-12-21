@@ -994,9 +994,9 @@ p { margin: 0; line-height: 1.55; }
 .fa-stat .v { display: block; margin-top: 4px; font-size: 20px; font-weight: 800; color: var(--ink); }
 
 /* ===== Settings Page ===== */
-.settings-page { padding: 32px 36px; overflow-y: auto; min-height: 100%; max-width: 1120px; margin: 0 auto; }
+.settings-page { padding: 24px 28px; overflow-y: auto; min-height: 100%; max-width: 920px; margin: 0 auto; }
 .settings-header {
-  margin-bottom: 22px; padding: 4px 0 18px; border-bottom: 1px solid var(--line);
+  margin-bottom: 16px; padding: 2px 0 14px; border-bottom: 1px solid var(--line);
   display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
   animation: page-header-in 0.5s cubic-bezier(.2,.7,.2,1) both;
 }
@@ -1021,7 +1021,7 @@ p { margin: 0; line-height: 1.55; }
 }
 .settings-sub { color: var(--ink-mute); font-size: 14px; margin-top: 4px; }
 
-.settings-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.settings-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .settings-sections > .settings-section:first-child,
 .settings-sections > #notion,
 .settings-sections > .settings-section:nth-last-child(2),
@@ -1029,7 +1029,7 @@ p { margin: 0; line-height: 1.55; }
   grid-column: 1 / -1;
 }
 .settings-section {
-  padding: 24px; display: flex; flex-direction: column; gap: 14px;
+  padding: 18px; display: flex; flex-direction: column; gap: 10px;
   min-width: 0;
   transition: transform var(--t-fast), box-shadow var(--t-fast), border-color var(--t-fast);
 }
@@ -1037,25 +1037,25 @@ p { margin: 0; line-height: 1.55; }
 .settings-section h3 { font-size: 16px; font-weight: 700; color: var(--ink); }
 .section-desc { font-size: 14px; color: var(--ink-dim); }
 
-.ws-select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.ws-select-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ws-select-card {
-  text-align: left; padding: 14px; border-radius: 12px;
+  min-width: 0; min-height: 78px; text-align: left; padding: 10px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg-0);
-  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; cursor: pointer;
   transition: all var(--t-fast);
 }
 .ws-select-card:hover { border-color: var(--ink); background: var(--bg-1); transform: translateY(-1px); }
 .ws-select-card.active { border-color: var(--accent); background: var(--accent-soft); }
-.ws-select-colors { display: flex; gap: 4px; margin-bottom: 4px; }
-.ws-color-dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); }
-.ws-select-card strong { font-size: 14px; color: var(--ink); }
-.ws-select-city { font-size: 12px; color: var(--accent); font-weight: 700; }
-.ws-select-desc { font-size: 12px; color: var(--ink-mute); line-height: 1.4; }
+.ws-select-colors { display: flex; gap: 3px; margin-bottom: 2px; }
+.ws-color-dot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+.ws-select-card strong { font-size: 12.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-select-city { font-size: 11px; color: var(--accent); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-select-desc { display: none; }
 
 .settings-toggles { display: flex; flex-direction: column; gap: 8px; }
 .settings-toggle {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-0);
+  padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg-0);
   cursor: pointer; transition: border-color var(--t-fast), background var(--t-fast);
 }
 .settings-toggle:hover { border-color: var(--accent); background: var(--accent-soft); }

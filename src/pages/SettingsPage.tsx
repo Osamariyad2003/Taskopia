@@ -92,13 +92,8 @@ export default function SettingsPage() {
     <div className="settings-page">
       <div className="settings-header">
         <div>
-          <span className="settings-eyebrow">Preferences</span>
           <h1>Settings</h1>
-          <p className="settings-sub">Make Taskopia feel right for you</p>
-        </div>
-        <div className="settings-header-stats">
-          <span><strong>{state.taskCount}</strong> tasks</span>
-          <span><strong>{state.built.length}</strong> landmarks</span>
+          <p className="settings-sub">Preferences and workspace</p>
         </div>
       </div>
 
@@ -207,8 +202,8 @@ export default function SettingsPage() {
         </section>
 
         <section className="settings-section glass">
-          <h3>Theme Cities by Section</h3>
-          <p className="section-desc">Choose your city theme from any section. This changes building styles, colors, and skyline mood.</p>
+          <h3>City Theme</h3>
+          <p className="section-desc">Choose a style for buildings and the skyline.</p>
           <div className="ws-section-groups">
             {WORKSPACE_SECTIONS.map((sec) => (
               <div key={sec.id} className="ws-section-group">
@@ -227,7 +222,6 @@ export default function SettingsPage() {
                       </div>
                       <strong>{ws.role}</strong>
                       <span className="ws-select-city">{ws.city}</span>
-                      <span className="ws-select-desc">{ws.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -242,7 +236,7 @@ export default function SettingsPage() {
             <label className="settings-toggle">
               <div>
                 <strong>Reduced Motion</strong>
-                <span>Disable animations and transitions</span>
+                <span>Reduce animations</span>
               </div>
               <input
                 type="checkbox"
@@ -253,7 +247,7 @@ export default function SettingsPage() {
             <label className="settings-toggle">
               <div>
                 <strong>Night Mode</strong>
-                <span>Darker colors and dimmed lights</span>
+                <span>Darker interface</span>
               </div>
               <input
                 type="checkbox"

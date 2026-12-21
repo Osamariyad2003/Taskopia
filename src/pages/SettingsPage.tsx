@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
+import { usePhoneView } from "../PhoneViewContext";
+import CarCustomizer from "../components/CarCustomizer";
 import { WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 import { defaultState, getWorkspace } from "../utils";
 import { useNotionSync } from "../hooks/useNotionSync";
@@ -12,6 +14,7 @@ import NotionPagePickerModal from "../components/NotionPagePickerModal";
 
 export default function SettingsPage() {
   const { state, dispatch } = useStore();
+  const { phonePreview, setPhonePreview, isSmallScreen } = usePhoneView();
   const toast = useToast();
   const location = useLocation();
   const notionSectionRef = useRef<HTMLElement | null>(null);
@@ -24,6 +27,7 @@ export default function SettingsPage() {
   const [serverStatus, setServerStatus] = useState<NotionServerStatus | null>(null);
   const [showTokenInput, setShowTokenInput] = useState(false);
   const [manualToken, setManualToken] = useState("");
+  const [carCustomizerOpen, setCarCustomizerOpen] = useState(false);
   const { sync, syncing, lastError, lastSyncAt, isConnected } = useNotionSync();
   const {
     connection,
@@ -87,8 +91,15 @@ export default function SettingsPage() {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1>Settings</h1>
-        <p className="settings-sub">Customize your Taskopia experience</p>
+        <div>
+          <span className="settings-eyebrow">Preferences</span>
+          <h1>Settings</h1>
+          <p className="settings-sub">Make Taskopia feel right for you</p>
+        </div>
+        <div className="settings-header-stats">
+          <span><strong>{state.taskCount}</strong> tasks</span>
+          <span><strong>{state.built.length}</strong> landmarks</span>
+        </div>
       </div>
 
       <div className="settings-sections">
@@ -251,6 +262,40 @@ export default function SettingsPage() {
               />
             </label>
           </div>
+        </section>
+
+        <section className="settings-section glass">
+          <div className="settings-section-head">
+            <div>
+              <h3>Car View</h3>
+              <p className="section-desc">Tune your city vehicle.</p>
+            </div>
+            <span className="settings-status-pill">City view</span>
+          </div>
+          <button type="button" className="car-settings-card" onClick={() => setCarCustomizerOpen(true)}>
+            <span className="car-settings-mini" style={{ "--car-preview-color": state.settings.carColor } as React.CSSProperties}>
+              <i />
+            </span>
+            <span className="car-settings-summary">
+              <strong>{state.settings.carSize === "compact" ? "Compact" : state.settings.carSize === "large" ? "Large" : "Standard"} Car</strong>
+              <span>{state.settings.carCamera === "hood" ? "Hood camera" : "Chase camera"} · {state.settings.carSpeed} mode</span>
+            </span>
+            <span className="car-settings-edit">Customize →</span>
+          </button>
+
+          {!isSmallScreen && (
+            <label className="settings-toggle settings-preview-toggle">
+              <div>
+                <strong>Phone preview frame</strong>
+                <span>Test the mobile layout in a phone-sized frame</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={phonePreview}
+                onChange={(e) => setPhonePreview(e.target.checked)}
+              />
+            </label>
+          )}
         </section>
 
         <section id="notion" ref={notionSectionRef} className="settings-section glass">
@@ -474,6 +519,7 @@ export default function SettingsPage() {
       {createCityOpen && <CreateCityModal onClose={() => setCreateCityOpen(false)} />}
 
       {notionPickerOpen && <NotionPagePickerModal onClose={() => setNotionPickerOpen(false)} />}
+      {carCustomizerOpen && <CarCustomizer onClose={() => setCarCustomizerOpen(false)} />}
     </div>
   );
 }

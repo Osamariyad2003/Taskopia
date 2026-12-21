@@ -30,7 +30,9 @@ export default function CityPage() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [humanView, setHumanView] = useState(false);
   const [carView, setCarView] = useState(false);
-  const [carColorIdx, setCarColorIdx] = useState(0);
+  const [carColorIdx, setCarColorIdx] = useState(() =>
+    Math.max(0, CAR_COLORS.findIndex((color) => color.hex.toLowerCase() === String(state.settings.carColor || "").toLowerCase()))
+  );
   const [carTelemetry, setCarTelemetry] = useState<CarTelemetry>({ speedKmh: 0, gear: "P", camMode: "chase" });
   const [showLabels, setShowLabels] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
@@ -80,6 +82,17 @@ export default function CityPage() {
     }
     prevLevel.current = state.level;
   }, [state.level]);
+
+  useEffect(() => {
+    const idx = Math.max(
+      0,
+      CAR_COLORS.findIndex((color) =>
+        color.hex.toLowerCase() === String(state.settings.carColor || "").toLowerCase()
+      ),
+    );
+    setCarColorIdx(idx);
+    sceneApi.current?.setCarColor(CAR_COLORS[idx].hex);
+  }, [state.settings.carColor, sceneApi]);
 
   useEffect(() => {
     if (!humanView && !carView) return;
@@ -227,14 +240,9 @@ export default function CityPage() {
     setForestControlsOpen(false);
     setForestBuildOpen(false);
     api.enterCarView(startX, startZ, CAR_COLORS[carColorIdx].hex);
+    api.setCarCameraMode(state.settings.carCamera);
     setCarView(true);
     toast("Car View: WASD / Arrows to drive · Shift Turbo · C Camera · Esc Exit", "ok");
-  }
-
-  function cycleCarColor() {
-    const nextIdx = (carColorIdx + 1) % CAR_COLORS.length;
-    setCarColorIdx(nextIdx);
-    sceneApi.current?.setCarColor(CAR_COLORS[nextIdx].hex);
   }
 
   function toggleCarCamera() {
@@ -1022,15 +1030,6 @@ export default function CityPage() {
                   title="Switch camera angle (C)"
                 >
                   🎥 {carTelemetry.camMode === "chase" ? "Chase" : "Hood"}
-                </button>
-                <button
-                  type="button"
-                  className="car-mini-btn"
-                  onClick={cycleCarColor}
-                  title={`Car color: ${CAR_COLORS[carColorIdx].name}`}
-                >
-                  <i className="car-swatch" style={{ background: CAR_COLORS[carColorIdx].hex }} />
-                  <span>{CAR_COLORS[carColorIdx].name}</span>
                 </button>
                 <button
                   type="button"

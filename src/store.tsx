@@ -35,7 +35,7 @@ type Action =
   | { type: "SAVE_BLUEPRINT"; name: string; category: BuildCategory; size: Size; custom: BuildingCustom }
   | { type: "DELETE_BLUEPRINT"; id: string }
   | { type: "SET_DAILY_GOAL"; goal: number }
-  | { type: "SET_SETTING"; key: keyof AppState["settings"]; value: boolean }
+  | { type: "SET_SETTING"; key: keyof AppState["settings"]; value: boolean | string }
   | { type: "RESET" }
   | { type: "IMPORT"; state: AppState }
   | { type: "ADD_FOCUS_SESSION"; duration: number; size: Size; health: number }

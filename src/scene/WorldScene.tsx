@@ -303,6 +303,16 @@ export default function WorldScene({
     nightRef.current = Boolean(state.settings.night);
     carRef.current.rig?.setNightLights(nightRef.current);
   }, [state.settings.night]);
+  const carProfileRef = useRef({
+    size: state.settings.carSize,
+    speed: state.settings.carSpeed,
+  });
+  useEffect(() => {
+    carProfileRef.current = {
+      size: state.settings.carSize,
+      speed: state.settings.carSpeed,
+    };
+  }, [state.settings.carSize, state.settings.carSpeed]);
   const dragRef = useRef({ active: false, lx: 0, ly: 0, pointers: new Map<number, { x: number; y: number }>() });
   const particleSysRef = useRef<{ obj: THREE.Points; speeds: Float32Array; kind: string; t: number }[]>([]);
   const skyUniformsRef = useRef<{ topColor: { value: THREE.Color }; bottomColor: { value: THREE.Color } } | null>(null);
@@ -586,6 +596,12 @@ export default function WorldScene({
       disposeCarRig();
       const c = carRef.current;
       const rig = buildPlayerCar(colorHex || "#009e5c");
+      const sizeScale = carProfileRef.current.size === "compact"
+        ? 0.82
+        : carProfileRef.current.size === "large"
+          ? 1.18
+          : 1;
+      rig.root.scale.setScalar(sizeScale);
       rig.setNightLights(nightRef.current);
       const spawn = findClearCarSpawn(startX ?? 0, startZ ?? 14);
       c.rig = rig;
@@ -1019,6 +1035,10 @@ export default function WorldScene({
       if (carRef.current.active && carRef.current.rig) {
         const c = carRef.current;
         const rig = c.rig!;
+        const speedProfile = carProfileRef.current.speed;
+        const profileMax = speedProfile === "cruise" ? 24 : speedProfile === "turbo" ? 48 : 36;
+        const profileAccel = speedProfile === "cruise" ? 17 : speedProfile === "turbo" ? 28 : 22;
+        const sizeRadius = carProfileRef.current.size === "compact" ? 0.95 : carProfileRef.current.size === "large" ? 1.35 : 1.15;
         const k = c.keys;
         const kbThrottle = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
         const kbSteer = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
@@ -1046,9 +1066,9 @@ export default function WorldScene({
         let latV = c.vx * cosY - c.vz * sinY;
 
         // --- 3) Engine, brakes, drag and tire grip
-        const maxFwd = boost ? 41 : 30;
+        const maxFwd = boost ? profileMax * 1.12 : profileMax;
         const maxRev = -9;
-        const accel = boost ? 30 : 21;
+        const accel = boost ? profileAccel * 1.35 : profileAccel;
         if (handbrake) {
           fwdV *= Math.exp(-dt * 1.5);
         } else if (throttle > 0.05) {
@@ -1074,8 +1094,8 @@ export default function WorldScene({
 
         // --- 4) Move with building collision (slide along walls, bounce on head-on hits)
         const carHits = (tx: number, tz: number) => {
-          const minX = tx - 1.15, maxX = tx + 1.15;
-          const minZ = tz - 1.15, maxZ = tz + 1.15;
+          const minX = tx - sizeRadius, maxX = tx + sizeRadius;
+          const minZ = tz - sizeRadius, maxZ = tz + sizeRadius;
           const box = new THREE.Box3();
           for (const child of api.worldGroup.children) {
             if (!child.visible) continue;

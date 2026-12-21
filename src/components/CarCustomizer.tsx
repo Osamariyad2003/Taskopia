@@ -1,0 +1,129 @@
+import { useStore } from "../store";
+import { CAR_COLORS } from "../scene/playerCar";
+import type { CSSProperties } from "react";
+
+interface Props {
+  onClose: () => void;
+}
+
+export default function CarCustomizer({ onClose }: Props) {
+  const { state, dispatch } = useStore();
+  const size = state.settings.carSize;
+  const previewScale = size === "compact" ? 0.82 : size === "large" ? 1.18 : 1;
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal-card car-customizer-modal" role="dialog" aria-modal="true" aria-label="Customize car">
+        <div className="customizer-header">
+          <div>
+            <span className="settings-eyebrow">City vehicle</span>
+            <h2>Customize Car</h2>
+          </div>
+          <button type="button" className="icon-btn-sm" onClick={onClose} aria-label="Close">×</button>
+        </div>
+
+        <div className="car-customizer-body">
+          <div className="car-customizer-preview">
+            <div
+              className="car-preview-model"
+              style={{
+                "--car-preview-color": state.settings.carColor,
+                "--car-preview-scale": previewScale,
+              } as CSSProperties}
+            >
+              <span className="car-preview-cabin" />
+              <span className="car-preview-body" />
+              <span className="car-preview-wheel left" />
+              <span className="car-preview-wheel right" />
+            </div>
+            <span className="car-preview-label">
+              {CAR_COLORS.find((color) => color.hex === state.settings.carColor)?.name || "Custom"} · {size}
+            </span>
+          </div>
+
+          <div className="car-customizer-controls">
+            <div className="car-setting-block">
+              <span className="car-setting-label">Car color</span>
+              <div className="car-color-grid" role="radiogroup" aria-label="Car color">
+                {CAR_COLORS.map((color) => (
+                  <button
+                    key={color.hex}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carColor === color.hex}
+                    className={`car-color-choice${state.settings.carColor === color.hex ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carColor", value: color.hex })}
+                  >
+                    <i style={{ background: color.hex }} />
+                    <span>{color.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Camera</span>
+              <div className="settings-choice-row" role="radiogroup" aria-label="Car camera">
+                {(["chase", "hood"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carCamera === mode}
+                    className={`settings-choice${state.settings.carCamera === mode ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carCamera", value: mode })}
+                  >
+                    <strong>{mode === "chase" ? "Chase" : "Hood"}</strong>
+                    <span>{mode === "chase" ? "See the road ahead" : "First-person view"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Car size</span>
+              <div className="settings-choice-row three" role="radiogroup" aria-label="Car size">
+                {(["compact", "standard", "large"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={size === option}
+                    className={`settings-choice compact${size === option ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carSize", value: option })}
+                  >
+                    <strong>{option[0].toUpperCase() + option.slice(1)}</strong>
+                    <span>{option === "compact" ? "Quick handling" : option === "standard" ? "Balanced" : "More presence"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
+              <span className="car-setting-label">Top speed</span>
+              <div className="settings-choice-row three" role="radiogroup" aria-label="Top speed">
+                {(["cruise", "sport", "turbo"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={state.settings.carSpeed === option}
+                    className={`settings-choice compact${state.settings.carSpeed === option ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "carSpeed", value: option })}
+                  >
+                    <strong>{option[0].toUpperCase() + option.slice(1)}</strong>
+                    <span>{option === "cruise" ? "Relaxed" : option === "sport" ? "Balanced" : "Fastest"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="customizer-actions">
+          <button type="button" className="build-btn" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}

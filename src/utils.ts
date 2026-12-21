@@ -118,7 +118,15 @@ export function defaultState(): AppState {
     lastSyncAt: null,
     createdAt: Date.now(),
     lastActiveAt: Date.now(),
-    settings: { reducedMotion: false, night: false, onboarded: false },
+    settings: {
+      reducedMotion: false,
+      night: false,
+      onboarded: false,
+      carColor: "#009e5c",
+      carCamera: "chase",
+      carSize: "standard",
+      carSpeed: "sport",
+    },
     focusSessions: [],
   };
 }

@@ -79,6 +79,10 @@ export interface AppSettings {
   reducedMotion: boolean;
   night: boolean;
   onboarded: boolean;
+  carColor: string;
+  carCamera: "chase" | "hood";
+  carSize: "compact" | "standard" | "large";
+  carSpeed: "cruise" | "sport" | "turbo";
 }
 
 export interface CityProfile {

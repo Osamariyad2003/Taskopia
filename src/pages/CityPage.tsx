@@ -663,6 +663,12 @@ export default function CityPage() {
             {humanView && (
               <HumanViewControls
                 compact
+                cameraMode={state.settings.humanCamera}
+                onCameraMode={() => dispatch({
+                  type: "SET_SETTING",
+                  key: "humanCamera",
+                  value: state.settings.humanCamera === "hood" ? "follow" : "hood",
+                })}
                 onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
                 onExit={() => toggleHumanView()}
               />
@@ -672,29 +678,11 @@ export default function CityPage() {
               <div className="forest-bottom-dock">
                 <button
                   type="button"
-                  className="forest-circle-btn lg"
-                  onClick={() => toggleCarView()}
-                  title="Drive a Car in City"
-                  aria-label="Drive a Car"
-                >
-                  🚗
-                </button>
-                <button
-                  type="button"
                   className="forest-plant-btn"
                   onClick={() => setForestBuildOpen(true)}
                 >
-                  <span aria-hidden="true">🌱</span>
+                  <span aria-hidden="true">＋</span>
                   <span>Build Landmark</span>
-                </button>
-                <button
-                  type="button"
-                  className="forest-circle-btn lg"
-                  onClick={() => toggleHumanView()}
-                  title="Walk in Human View"
-                  aria-label="Walk in Human View"
-                >
-                  🚶
                 </button>
               </div>
             )}
@@ -775,7 +763,7 @@ export default function CityPage() {
                 <div className="msheet">
                   <div className="msheet-handle" />
                   <div className="msheet-head">
-                    <h3>🌱 Build in Your City</h3>
+                    <h3>Build Landmark</h3>
                     <button type="button" className="icon-btn-sm" onClick={() => setForestBuildOpen(false)}>×</button>
                   </div>
                   <BuildForm sceneApi={sceneApi} humanView={humanView} />
@@ -821,6 +809,12 @@ export default function CityPage() {
             <div className="city-bottom-left">
               {humanView && (
                 <HumanViewControls
+                  cameraMode={state.settings.humanCamera}
+                  onCameraMode={() => dispatch({
+                    type: "SET_SETTING",
+                    key: "humanCamera",
+                    value: state.settings.humanCamera === "hood" ? "follow" : "hood",
+                  })}
                   onStep={(forward, strafe) => sceneApi.current?.stepHuman(forward, strafe)}
                   onExit={() => toggleHumanView()}
                 />

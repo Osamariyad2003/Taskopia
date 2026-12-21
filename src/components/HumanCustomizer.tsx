@@ -47,6 +47,23 @@ export default function HumanCustomizer({ onClose }: Props) {
 
           <div className="human-customizer-controls">
             <div className="car-setting-block">
+              <span className="car-setting-label">Camera</span>
+              <div className="settings-choice-row">
+                {(["hood", "follow"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`settings-choice${state.settings.humanCamera === mode ? " active" : ""}`}
+                    onClick={() => dispatch({ type: "SET_SETTING", key: "humanCamera", value: mode })}
+                  >
+                    <strong>{mode === "hood" ? "Hood" : "Follow"}</strong>
+                    <span>{mode === "hood" ? "First-person view" : "Third-person view"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="car-setting-block">
               <span className="car-setting-label">Outfit</span>
               <div className="accent-swatch-row">
                 {outfits.map((item) => (

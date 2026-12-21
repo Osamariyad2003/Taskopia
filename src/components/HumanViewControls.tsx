@@ -1,10 +1,12 @@
 interface Props {
   onStep: (forward: number, strafe: number) => void;
   onExit: () => void;
+  onCameraMode?: () => void;
+  cameraMode?: "hood" | "follow";
   compact?: boolean;
 }
 
-export default function HumanViewControls({ onStep, onExit, compact = false }: Props) {
+export default function HumanViewControls({ onStep, onExit, onCameraMode, cameraMode = "hood", compact = false }: Props) {
   return (
     <div className={`human-hud glass${compact ? " human-hud-compact" : ""}`}>
       {!compact && (
@@ -18,6 +20,11 @@ export default function HumanViewControls({ onStep, onExit, compact = false }: P
         <button type="button" className="human-step-btn" onClick={() => onStep(1, 0)} title="Walk Forward" aria-label="Walk Forward">↑</button>
         <button type="button" className="human-step-btn" onClick={() => onStep(-1, 0)} title="Walk Back" aria-label="Walk Back">↓</button>
         <button type="button" className="human-step-btn" onClick={() => onStep(0, 1)} title="Strafe Right" aria-label="Strafe Right">→</button>
+        {onCameraMode && (
+          <button type="button" className="human-camera-btn" onClick={onCameraMode} title="Switch camera">
+            {cameraMode === "hood" ? "Hood" : "Follow"}
+          </button>
+        )}
         <button type="button" className="ghost danger human-exit-btn" onClick={onExit}>
           Exit
         </button>

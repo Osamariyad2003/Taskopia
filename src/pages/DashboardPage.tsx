@@ -2,8 +2,8 @@ import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore, useBuildTask } from "../store";
 import { useToast } from "../ToastContext";
-import { getWorkspace, getActiveCity, getLevel, getSeason, formatTime } from "../utils";
-import { LEVELS, SIZES, CATEGORIES } from "../constants";
+import { getWorkspace, getActiveCity } from "../utils";
+import { SIZES, CATEGORIES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
 import BuildingPreview3D from "../components/BuildingPreview3D";
 import BuildingCustomizer from "../components/BuildingCustomizer";
@@ -18,9 +18,6 @@ export default function DashboardPage() {
 
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
-  const lvl = getLevel(state.taskCount);
-  const season = getSeason(state.taskCount);
-  const nextLvl = LEVELS.find((l) => l.min > state.taskCount);
 
   const [quickText, setQuickText] = useState("");
   const [quickMode, setQuickMode] = useState<"todo" | "build">("todo");
@@ -30,52 +27,11 @@ export default function DashboardPage() {
   const [quickCustom, setQuickCustom] = useState<BuildingCustom | undefined>(undefined);
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [editingBuilt, setEditingBuilt] = useState<BuiltTask | null>(null);
-  const [showFullDash, setShowFullDash] = useState(false);
   const [showQuickOptions, setShowQuickOptions] = useState(false);
   const [openTask, setOpenTask] = useState<NotionDrawerTarget | null>(null);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
 
-  const isSimpleFirstRun = state.built.length === 0 && !showFullDash;
-
-  const stats = useMemo(() => {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayTs = todayStart.getTime();
-
-    const builtToday = state.built.filter((b) => b.t >= todayTs).length;
-
-    // 7-day activity & streak
-    let streak = 0;
-    const last7: { label: string; count: number; active: boolean }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(todayTs - i * 86400000);
-      const nextD = d.getTime() + 86400000;
-      const count = state.built.filter((b) => b.t >= d.getTime() && b.t < nextD).length;
-      last7.push({
-        label: d.toLocaleDateString("en-US", { weekday: "narrow" }),
-        count,
-        active: count > 0,
-      });
-    }
-    for (let i = 0; i < 365; i++) {
-      const dStart = todayTs - i * 86400000;
-      const dEnd = dStart + 86400000;
-      const has = state.built.some((b) => b.t >= dStart && b.t < dEnd);
-      if (has) streak++;
-      else if (i > 0) break;
-      else break;
-    }
-
-    const districtCounts = CATEGORIES.map((cat) => ({
-      cat,
-      info: CATEGORY_INFO[cat],
-      count: state.built.filter((b) => (b.category || "office") === cat).length,
-    })).sort((a, b) => b.count - a.count);
-
-    const focusMinutes = Math.round(state.focusSessions.reduce((s, f) => s + f.duration, 0) / 60);
-
-    return { builtToday, streak, last7, districtCounts, focusMinutes };
-  }, [state.built, state.focusSessions]);
+  const isSimpleFirstRun = state.built.length === 0;
 
   const openTodos = useMemo(
     () => state.todos.filter((t) => t.status !== "done").slice(0, 6),
@@ -83,11 +39,6 @@ export default function DashboardPage() {
   );
   const recentBuilt = useMemo(() => state.built.slice(-5).reverse(), [state.built]);
   const showcaseTask = recentBuilt[0] || null;
-
-  const dailyPct = Math.min(100, Math.round((stats.builtToday / Math.max(1, state.dailyGoal)) * 100));
-  const levelPct = nextLvl
-    ? Math.min(100, Math.round(((state.taskCount - lvl.min) / (nextLvl.min - lvl.min)) * 100))
-    : 100;
 
   function handleQuickSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -125,111 +76,17 @@ export default function DashboardPage() {
             {isSimpleFirstRun ? (
               "Add a task below and check it off — or build a landmark right away."
             ) : (
-              <>
-                {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-                {" · "}Season: <strong>{season.name}</strong>
-                {" · "}{state.built.length} landmarks in your city
-              </>
+              `${state.built.length} landmark${state.built.length === 1 ? "" : "s"} in your city`
             )}
           </p>
         </div>
 
         <div className="do-header-actions">
-          {state.built.length === 0 ? (
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => setShowFullDash((v) => !v)}
-            >
-              {showFullDash ? "Simple view" : "Full overview"}
-            </button>
-          ) : (
-            <button type="button" className="ghost" onClick={() => setShowCustomizer(true)}>
-              Customize Building
-            </button>
-          )}
           <Link to="/city" className="build-btn" style={{ textDecoration: "none" }}>
             Open 3D City →
           </Link>
         </div>
       </header>
-
-      {/* KPI Cards (shown once user has landmarks or opens full overview) */}
-      {!isSimpleFirstRun && (
-        <section className="do-kpi-grid">
-          <div className="do-kpi glass">
-            <div className="do-kpi-top">
-              <span className="do-kpi-label">Daily Goal</span>
-              <div className="do-goal-stepper">
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: "SET_DAILY_GOAL", goal: state.dailyGoal - 1 })}
-                  title="Decrease daily goal"
-                >
-                  -
-                </button>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: "SET_DAILY_GOAL", goal: state.dailyGoal + 1 })}
-                  title="Increase daily goal"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-            <div className="do-kpi-val">
-              {stats.builtToday} <span className="do-kpi-muted">/ {state.dailyGoal}</span>
-            </div>
-            <div className="do-bar">
-              <div className="do-bar-fill" style={{ width: `${dailyPct}%` }} />
-            </div>
-            <span className="do-kpi-foot">
-              {dailyPct >= 100 ? "Daily goal achieved!" : `${Math.max(0, state.dailyGoal - stats.builtToday)} more to hit today's target`}
-            </span>
-          </div>
-
-          <div className="do-kpi glass">
-            <div className="do-kpi-top">
-              <span className="do-kpi-label">Build Streak</span>
-              <span className="do-kpi-pill">{stats.streak}d</span>
-            </div>
-            <div className="do-kpi-val">{stats.streak} days</div>
-            <div className="do-week-dots">
-              {stats.last7.map((d, idx) => (
-                <div key={idx} className={`do-day-dot${d.active ? " active" : ""}`} title={`${d.count} built`}>
-                  <span className="dot-box" />
-                  <span className="dot-lbl">{d.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="do-kpi glass">
-            <div className="do-kpi-top">
-              <span className="do-kpi-label">City Level</span>
-              <span className="do-kpi-pill accent">Lv.{lvl.lvl}</span>
-            </div>
-            <div className="do-kpi-val">{lvl.name}</div>
-            <div className="do-bar">
-              <div className="do-bar-fill blue" style={{ width: `${levelPct}%` }} />
-            </div>
-            <span className="do-kpi-foot">
-              {nextLvl ? `${state.taskCount}/${nextLvl.min} builds to ${nextLvl.name}` : "Max city rank reached"}
-            </span>
-          </div>
-
-          <div className="do-kpi glass">
-            <div className="do-kpi-top">
-              <span className="do-kpi-label">City Score & Focus</span>
-              <span className="do-kpi-pill warn">{state.co2}g CO₂</span>
-            </div>
-            <div className="do-kpi-val">{state.score.toLocaleString()}</div>
-            <span className="do-kpi-foot" style={{ marginTop: "auto" }}>
-              {stats.focusMinutes}m focused · {state.focusSessions.length} sessions
-            </span>
-          </div>
-        </section>
-      )}
 
       {/* Main Content 2-Column Grid */}
       <section className="do-main-grid">
@@ -373,53 +230,6 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* Recent Built Landmarks */}
-          {!isSimpleFirstRun && (
-            <div className="do-card glass">
-              <div className="do-card-head">
-                <h3>Recent City Landmarks</h3>
-                <Link to="/city" className="do-link">Explore 3D City →</Link>
-              </div>
-
-              {recentBuilt.length === 0 ? (
-                <div className="do-empty">Your city has no landmarks yet. Build your first task!</div>
-              ) : (
-                <div className="do-recent-list">
-                  {recentBuilt.map((b) => (
-                    <div
-                      key={b.id}
-                      className="do-recent-row clickable"
-                      onClick={() => setOpenTask({ kind: "built", id: b.id })}
-                    >
-                      <span className="do-recent-icon">{CATEGORY_INFO[b.category || "office"]?.icon}</span>
-                      <div className="do-recent-main">
-                        <strong>{b.text}</strong>
-                        <span>
-                          {CATEGORY_INFO[b.category || "office"]?.label} · {formatTime(b.t)}
-                          {b.notes && " · Notes"}
-                          {b.custom?.primaryColor && (
-                            <i className="do-color-dot" style={{ background: b.custom.primaryColor }} />
-                          )}
-                        </span>
-                      </div>
-                      <span className={`chip ${b.size[0]}`}>{b.size}</span>
-                      <button
-                        type="button"
-                        className="ghost"
-                        style={{ height: 32, padding: "0 10px", fontSize: 12 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingBuilt(b);
-                        }}
-                      >
-                        Customize
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="do-col">
@@ -466,45 +276,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {!isSimpleFirstRun && (
-            <>
-              {/* City Districts Breakdown */}
-              <div className="do-card glass">
-                <div className="do-card-head">
-                  <h3>City Districts</h3>
-                  <span className="badge">{state.built.length} structures</span>
-                </div>
-
-                <div className="do-districts">
-                  {stats.districtCounts.map((d) => {
-                    const pct = state.built.length > 0 ? Math.round((d.count / state.built.length) * 100) : 0;
-                    return (
-                      <div key={d.cat} className="do-dist-row">
-                        <span className="do-dist-lbl">{d.info.icon} {d.info.label}</span>
-                        <div className="do-bar" style={{ flex: 1 }}>
-                          <div className="do-bar-fill" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="do-dist-val">{d.count}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Deep Focus Quick Card */}
-              <div className="do-card glass do-focus-cta">
-                <div>
-                  <h3>Deep Focus Session</h3>
-                  <p className="do-sub" style={{ marginTop: 4 }}>
-                    Stay on task for 25 minutes to grow a custom landmark automatically.
-                  </p>
-                </div>
-                <Link to="/focus" className="build-btn" style={{ textDecoration: "none", alignSelf: "flex-start", height: 40 }}>
-                  Start Focus Timer
-                </Link>
-              </div>
-            </>
-          )}
         </div>
       </section>
 

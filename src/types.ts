@@ -90,6 +90,7 @@ export interface AppSettings {
   humanSkin: "fair" | "tan" | "brown" | "deep";
   humanHeight: "short" | "standard" | "tall";
   humanSpeed: "walk" | "brisk" | "run";
+  humanCamera: "hood" | "follow";
 }
 
 export interface CityProfile {

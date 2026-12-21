@@ -210,7 +210,18 @@ function applyCam(api: SceneAPI) {
   api.camera.lookAt(api.ctrls.target);
 }
 
-function applyHumanCam(camera: THREE.PerspectiveCamera, h: { pos: THREE.Vector3; yaw: number; pitch: number }) {
+function applyHumanCam(
+  camera: THREE.PerspectiveCamera,
+  h: { pos: THREE.Vector3; yaw: number; pitch: number },
+  mode: "hood" | "follow" = "hood",
+) {
+  if (mode === "follow") {
+    const fx = Math.cos(h.yaw);
+    const fz = Math.sin(h.yaw);
+    camera.position.set(h.pos.x - fx * 3.8, h.pos.y + 1.25, h.pos.z - fz * 3.8);
+    camera.lookAt(h.pos.x + fx * 2.5, h.pos.y + 0.15, h.pos.z + fz * 2.5);
+    return;
+  }
   const lookX = h.pos.x + Math.cos(h.yaw) * Math.cos(h.pitch);
   const lookY = h.pos.y + Math.sin(h.pitch);
   const lookZ = h.pos.z + Math.sin(h.yaw) * Math.cos(h.pitch);
@@ -315,13 +326,15 @@ export default function WorldScene({
   const humanProfileRef = useRef({
     height: state.settings.humanHeight,
     speed: state.settings.humanSpeed,
+    camera: state.settings.humanCamera,
   });
   useEffect(() => {
     humanProfileRef.current = {
       height: state.settings.humanHeight,
       speed: state.settings.humanSpeed,
+      camera: state.settings.humanCamera,
     };
-  }, [state.settings.humanHeight, state.settings.humanSpeed]);
+  }, [state.settings.humanHeight, state.settings.humanSpeed, state.settings.humanCamera]);
   const carProfileRef = useRef({
     size: state.settings.carSize,
     speed: state.settings.carSpeed,
@@ -707,7 +720,7 @@ export default function WorldScene({
       h.pitch = 0.05;
       h.bob = 0;
       h.keys.clear();
-      applyHumanCam(camera, h);
+      applyHumanCam(camera, h, humanProfileRef.current.camera);
     };
 
     const exitHumanView = () => {
@@ -727,7 +740,7 @@ export default function WorldScene({
       const fx = Math.cos(h.yaw), fz = Math.sin(h.yaw);
       const rx = -fz, rz = fx;
       moveHuman((fx * forward + rx * strafe) * 1.8, (fz * forward + rz * strafe) * 1.8);
-      applyHumanCam(camera, h);
+      applyHumanCam(camera, h, humanProfileRef.current.camera);
     };
 
     const setLabelsVisible = (visible: boolean) => {
@@ -840,7 +853,7 @@ export default function WorldScene({
       if (humanRef.current.active) {
         humanRef.current.yaw -= dx * 0.0045;
         humanRef.current.pitch = clamp(humanRef.current.pitch - dy * 0.0038, -0.7, 0.95);
-        applyHumanCam(api.camera, humanRef.current);
+        applyHumanCam(api.camera, humanRef.current, humanProfileRef.current.camera);
         return;
       }
       if (carRef.current.active) {
@@ -1289,10 +1302,10 @@ export default function WorldScene({
           api.moveHuman((fx * fwd + rx * str) * speed * dt, (fz * fwd + rz * str) * speed * dt);
           h.bob += dt * (speed > 7 ? 12 : 8);
           h.pos.y = reducedMotionRef.current ? baseHumanHeight : baseHumanHeight + Math.sin(h.bob) * 0.045;
-          applyHumanCam(api.camera, h);
+          applyHumanCam(api.camera, h, humanProfileRef.current.camera);
         } else if (h.pos.y !== baseHumanHeight) {
           h.pos.y = baseHumanHeight;
-          applyHumanCam(api.camera, h);
+          applyHumanCam(api.camera, h, humanProfileRef.current.camera);
         }
       } else if (!drag.active && autoRotateRef.current) {
         api.ctrls.theta += dt * 0.012;

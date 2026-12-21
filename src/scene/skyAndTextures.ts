@@ -118,7 +118,10 @@ const SKIN_TONES = [0xf5d0b5, 0xe0ac8b, 0xc6865c, 0x8d5524, 0xfbe2cc];
 const HAIR_COLORS = [0x2b1d14, 0x5a3825, 0xd4a359, 0x1a1a1d, 0x7c3225];
 const PANTS_COLORS = [0x233044, 0x2f3542, 0x4b5362, 0x3b2f2f];
 
-export function buildPedestrian(seed: number): THREE.Group {
+export function buildPedestrian(
+  seed: number,
+  options?: { skin?: string; outfit?: string },
+): THREE.Group {
   let s = seed || 1;
   const rng = () => {
     s = (s * 1664525 + 1013904223) & 0x7fffffff;
@@ -126,8 +129,12 @@ export function buildPedestrian(seed: number): THREE.Group {
   };
 
   const g = new THREE.Group();
-  const skin = SKIN_TONES[Math.floor(rng() * SKIN_TONES.length)];
-  const coat = COAT_COLORS[Math.floor(rng() * COAT_COLORS.length)];
+  const skin = options?.skin
+    ? new THREE.Color(options.skin)
+    : SKIN_TONES[Math.floor(rng() * SKIN_TONES.length)];
+  const coat = options?.outfit
+    ? new THREE.Color(options.outfit)
+    : COAT_COLORS[Math.floor(rng() * COAT_COLORS.length)];
   const hair = HAIR_COLORS[Math.floor(rng() * HAIR_COLORS.length)];
   const pants = PANTS_COLORS[Math.floor(rng() * PANTS_COLORS.length)];
 

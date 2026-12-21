@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
 import { useStore } from "../store";
+import { HumanPreview3D } from "./ViewPreviews3D";
 
 interface Props {
   onClose: () => void;
@@ -23,7 +23,6 @@ export default function HumanCustomizer({ onClose }: Props) {
   const { state, dispatch } = useStore();
   const outfit = outfits.find((item) => item.id === state.settings.humanOutfit) || outfits[0];
   const skin = skins.find((item) => item.id === state.settings.humanSkin) || skins[1];
-  const scale = state.settings.humanHeight === "short" ? 0.88 : state.settings.humanHeight === "tall" ? 1.12 : 1;
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -38,15 +37,12 @@ export default function HumanCustomizer({ onClose }: Props) {
 
         <div className="human-customizer-body">
           <div className="human-customizer-preview">
-            <div
-              className="human-preview-model"
-              style={{ "--human-outfit": outfit.color, "--human-skin": skin.color, "--human-scale": scale } as CSSProperties}
-            >
-              <span className="human-preview-head" />
-              <span className="human-preview-body" />
-              <span className="human-preview-leg left" />
-              <span className="human-preview-leg right" />
-            </div>
+            <HumanPreview3D
+              outfit={outfit.color}
+              skin={skin.color}
+              heightSetting={state.settings.humanHeight}
+              height={330}
+            />
           </div>
 
           <div className="human-customizer-controls">

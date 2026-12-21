@@ -1,6 +1,6 @@
 import { useStore } from "../store";
 import { CAR_COLORS } from "../scene/playerCar";
-import type { CSSProperties } from "react";
+import { CarPreview3D } from "./ViewPreviews3D";
 
 interface Props {
   onClose: () => void;
@@ -9,7 +9,6 @@ interface Props {
 export default function CarCustomizer({ onClose }: Props) {
   const { state, dispatch } = useStore();
   const size = state.settings.carSize;
-  const previewScale = size === "compact" ? 0.82 : size === "large" ? 1.18 : 1;
   const accents = ["#d8e0e8", "#111827", "#d4a853", "#ef4444"];
   const styles = [
     { id: "sleek" as const, name: "Sleek", detail: "Clean lines" },
@@ -30,18 +29,13 @@ export default function CarCustomizer({ onClose }: Props) {
 
         <div className="car-customizer-body">
           <div className="car-customizer-preview">
-            <div
-              className="car-preview-model"
-              style={{
-                "--car-preview-color": state.settings.carColor,
-                "--car-preview-scale": previewScale,
-              } as CSSProperties}
-            >
-              <span className="car-preview-cabin" />
-              <span className="car-preview-body" />
-              <span className="car-preview-wheel left" />
-              <span className="car-preview-wheel right" />
-            </div>
+            <CarPreview3D
+              color={state.settings.carColor}
+              accent={state.settings.carAccent}
+              size={size}
+              style={state.settings.carStyle}
+              height={330}
+            />
             <span className="car-preview-label">
               {CAR_COLORS.find((color) => color.hex === state.settings.carColor)?.name || "Custom"} · {size}
             </span>

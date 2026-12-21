@@ -1242,6 +1242,21 @@ p { margin: 0; line-height: 1.55; }
 .human-preview-leg.left { left: 24px; }
 .human-preview-leg.right { right: 24px; }
 .human-customizer-controls { display: flex; flex-direction: column; gap: 14px; }
+.view-preview-3d {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.view-preview-3d canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.view-preview-3d canvas:active { cursor: grabbing; }
 
 .settings-data-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .settings-data-actions .ghost { display: flex; align-items: center; gap: 8px; }

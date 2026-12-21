@@ -21,7 +21,7 @@ import {
   hasBuildingCollision,
 } from "./cityGrid";
 import { buildRoads, buildStreetLights, buildBenches, buildCentralPlaza, buildPark, buildMonument, buildAmbientCars, buildPedestrians } from "./cityProps";
-import { createSkyDome, createCloudsGroup, createGrassTexture } from "./skyAndTextures";
+import { createSkyDome, createCloudsGroup, createGrassTexture, buildPedestrian } from "./skyAndTextures";
 import { attachBuildingSignAndLabel } from "./buildingSign";
 import { buildPlayerCar, type PlayerCarRig } from "./playerCar";
 import { CarFx } from "./carEffects";
@@ -262,6 +262,7 @@ export default function WorldScene({
     bob: 0,
     keys: new Set<string>(),
   });
+  const humanModelRef = useRef<THREE.Group | null>(null);
   const carRef = useRef<{
     active: boolean;
     rig: PlayerCarRig | null;
@@ -334,14 +335,29 @@ export default function WorldScene({
     height: state.settings.humanHeight,
     speed: state.settings.humanSpeed,
     camera: state.settings.humanCamera,
+    outfit: state.settings.humanOutfit,
+    skin: state.settings.humanSkin,
   });
   useEffect(() => {
     humanProfileRef.current = {
       height: state.settings.humanHeight,
       speed: state.settings.humanSpeed,
       camera: state.settings.humanCamera,
+      outfit: state.settings.humanOutfit,
+      skin: state.settings.humanSkin,
     };
-  }, [state.settings.humanHeight, state.settings.humanSpeed, state.settings.humanCamera]);
+  }, [
+    state.settings.humanHeight,
+    state.settings.humanSpeed,
+    state.settings.humanCamera,
+    state.settings.humanOutfit,
+    state.settings.humanSkin,
+  ]);
+  useEffect(() => {
+    if (humanModelRef.current) {
+      humanModelRef.current.visible = state.settings.humanCamera !== "hood";
+    }
+  }, [state.settings.humanCamera]);
   const carProfileRef = useRef({
     size: state.settings.carSize,
     speed: state.settings.carSpeed,
@@ -727,6 +743,42 @@ export default function WorldScene({
       h.pitch = 0.05;
       h.bob = 0;
       h.keys.clear();
+      if (humanModelRef.current) {
+        scene.remove(humanModelRef.current);
+        humanModelRef.current.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          mesh.geometry?.dispose?.();
+          if (Array.isArray(mesh.material)) mesh.material.forEach((material) => material.dispose());
+          else mesh.material?.dispose?.();
+        });
+      }
+      const outfitHex: Record<string, string> = {
+        green: "#10b981",
+        blue: "#3b82f6",
+        amber: "#f59e0b",
+        violet: "#8b5cf6",
+      };
+      const skinHex: Record<string, string> = {
+        fair: "#f1d2b6",
+        tan: "#c9956d",
+        brown: "#8d5b45",
+        deep: "#553426",
+      };
+      const model = buildPedestrian(77, {
+        outfit: outfitHex[humanProfileRef.current.outfit] || outfitHex.green,
+        skin: skinHex[humanProfileRef.current.skin] || skinHex.tan,
+      });
+      const modelScale = humanProfileRef.current.height === "short"
+        ? 0.88
+        : humanProfileRef.current.height === "tall"
+          ? 1.12
+          : 1;
+      model.scale.setScalar(modelScale);
+      model.position.set(h.pos.x, 0, h.pos.z);
+      model.rotation.y = h.yaw + Math.PI / 2;
+      model.visible = humanProfileRef.current.camera !== "hood";
+      scene.add(model);
+      humanModelRef.current = model;
       applyHumanCam(camera, h, humanProfileRef.current.camera);
     };
 
@@ -735,6 +787,16 @@ export default function WorldScene({
       if (!h.active) return;
       h.active = false;
       h.keys.clear();
+      if (humanModelRef.current) {
+        scene.remove(humanModelRef.current);
+        humanModelRef.current.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          mesh.geometry?.dispose?.();
+          if (Array.isArray(mesh.material)) mesh.material.forEach((material) => material.dispose());
+          else mesh.material?.dispose?.();
+        });
+        humanModelRef.current = null;
+      }
       ctrls.target.set(clamp(h.pos.x, -40, 40), 1.2, clamp(h.pos.z - 6, -40, 40));
       ctrls.phi = Math.PI * 0.32;
       ctrls.dist = 36;
@@ -1284,6 +1346,24 @@ export default function WorldScene({
         }
       } else if (humanRef.current.active) {
         const h = humanRef.current;
+        if (humanModelRef.current) {
+          humanModelRef.current.visible = humanProfileRef.current.camera !== "hood";
+          humanModelRef.current.position.set(h.pos.x, 0, h.pos.z);
+          humanModelRef.current.rotation.y = h.yaw + Math.PI / 2;
+          const rig = humanModelRef.current.userData.rig as
+            | { leftLeg: THREE.Group; rightLeg: THREE.Group; leftArm: THREE.Group; rightArm: THREE.Group }
+            | undefined;
+          if (rig) {
+            const moving = h.keys.size > 0;
+            const swing = moving
+              ? Math.sin(h.bob) * 0.55
+              : 0;
+            rig.leftLeg.rotation.z = swing;
+            rig.rightLeg.rotation.z = -swing;
+            rig.leftArm.rotation.z = -swing * 0.7;
+            rig.rightArm.rotation.z = swing * 0.7;
+          }
+        }
         const baseHumanHeight = humanProfileRef.current.height === "short"
           ? 1.48
           : humanProfileRef.current.height === "tall"

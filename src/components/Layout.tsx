@@ -308,6 +308,16 @@ export default function Layout() {
                   )}
                 </NavLink>
 
+                <NavLink to="/social" className={({ isActive }) => `ns-item${isActive ? " active" : ""}`} onClick={() => setMobileOpen(false)} title="City Social">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3 19c.5-4 2.5-6 6-6s5.5 2 6 6" />
+                    <circle cx="17" cy="9" r="2.5" />
+                    <path d="M15.5 14c3.2.2 5 1.9 5.5 5" />
+                  </svg>
+                  {!effectiveCollapsed && <span>City Social</span>}
+                </NavLink>
+
                 <NavLink to="/tasks" className={({ isActive }) => `ns-item${isActive ? " active" : ""}`} onClick={() => setMobileOpen(false)} title="Tasks & Board">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M9 11l3 3L22 4" />
@@ -564,6 +574,16 @@ export default function Layout() {
                 <path d="M9 21.5V13h6v8.5" />
               </svg>
               <span>City 3D</span>
+            </NavLink>
+
+            <NavLink to="/social" className={({ isActive }) => `mtab-item${isActive ? " active" : ""}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3 19c.5-4 2.5-6 6-6s5.5 2 6 6" />
+                <circle cx="17" cy="9" r="2.5" />
+                <path d="M15.5 14c3.2.2 5 1.9 5.5 5" />
+              </svg>
+              <span>Social</span>
             </NavLink>
 
             <NavLink to="/focus" className={({ isActive }) => `mtab-item${isActive ? " active" : ""}`}>

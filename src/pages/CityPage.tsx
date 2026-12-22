@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { usePhoneView } from "../PhoneViewContext";
@@ -17,6 +17,7 @@ import BuildingCustomizer from "../components/BuildingCustomizer";
 import HumanViewControls from "../components/HumanViewControls";
 import CreateCityModal from "../components/CreateCityModal";
 import NotionTaskDrawer, { type NotionDrawerTarget } from "../components/NotionTaskDrawer";
+import { decodeSharedCity } from "../socialCities";
 import type { BuiltTask } from "../types";
 
 export default function CityPage() {
@@ -45,7 +46,14 @@ export default function CityPage() {
   const [notionTarget, setNotionTarget] = useState<NotionDrawerTarget | null>(null);
   const [relocatingTask, setRelocatingTask] = useState<BuiltTask | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const { token: visitToken } = useParams<{ token: string }>();
   const prevLevel = useRef(state.level);
+  const visitedCity = visitToken
+    ? decodeSharedCity(visitToken)
+    : searchParams.get("visit")
+      ? decodeSharedCity(searchParams.get("visit") || "")
+      : null;
+  const isVisiting = Boolean(visitedCity);
 
   useEffect(() => {
     const selParam = searchParams.get("select");
@@ -274,6 +282,7 @@ export default function CityPage() {
       {mobilePanelOpen && (
         <div className="city-panel-backdrop" onClick={() => setMobilePanelOpen(false)} />
       )}
+      {!isVisiting && (
       <div className={`dash-sidebar${mobilePanelOpen ? " mobile-open" : ""}`}>
         <div className="dash-sidebar-mobile-head">
           <span>City Stats & Builds</span>
@@ -321,10 +330,22 @@ export default function CityPage() {
           onRelocate={(task) => startRelocate(task)}
         />
       </div>
+      )}
 
       <div className={`dash-canvas${selectedTask && !relocatingTask ? " has-inspector" : ""}`}>
+        {visitedCity && (
+          <div className="social-visit-banner glass">
+            <button type="button" className="ghost" onClick={() => navigate("/social")}>← Social</button>
+            <div>
+              <strong>{visitedCity.name}</strong>
+              <span>by {visitedCity.owner} · Read-only visit</span>
+            </div>
+          </div>
+        )}
         <WorldScene
           apiRef={sceneApi}
+          visitBuilt={visitedCity?.built}
+          visitWorkspace={visitedCity?.workspace}
           onSelectBuilding={(task) => {
             if (relocatingTask || carView) return;
             setEditingDetails(null);
@@ -678,7 +699,7 @@ export default function CityPage() {
               />
             )}
 
-            {!selectedTask && !relocatingTask && !humanView && !carView && (
+            {!isVisiting && !selectedTask && !relocatingTask && !humanView && !carView && (
               <div className="forest-bottom-dock">
                 <button
                   type="button"
@@ -762,7 +783,7 @@ export default function CityPage() {
             )}
 
             {/* Forest Mobile Build Sheet */}
-            {forestBuildOpen && (
+            {forestBuildOpen && !isVisiting && (
               <div className="msheet-backdrop" onClick={(e) => e.target === e.currentTarget && setForestBuildOpen(false)}>
                 <div className="msheet">
                   <div className="msheet-handle" />
@@ -827,12 +848,13 @@ export default function CityPage() {
                   onExit={() => toggleHumanView()}
                 />
               )}
-              {!isPhoneView && (
-                <div className={`dash-build-form${humanView ? " human-view-build" : ""}`}>
-                <BuildForm sceneApi={sceneApi} humanView={humanView} />
-                </div>
-              )}
             </div>
+
+            {!isPhoneView && !isVisiting && (
+              <div className={`dash-build-sheet${humanView ? " human-view-build" : ""}`}>
+                <BuildForm sceneApi={sceneApi} humanView={humanView} />
+              </div>
+            )}
 
             <div className="cam glass">
               <button

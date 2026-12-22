@@ -32,6 +32,7 @@ function CommandPaletteModal({
     const pages = [
       { id: "p-dash", label: "Dashboard", sub: "Overview, daily goals & quick actions", kind: "Page", action: () => navigate("/") },
       { id: "p-city", label: "3D City World", sub: "Explore and place landmarks in 3D", kind: "Page", action: () => navigate("/city") },
+      { id: "p-social", label: "City Social", sub: "Discover, visit and follow other cities", kind: "Page", action: () => navigate("/social") },
       { id: "p-tasks", label: "Tasks & Board", sub: "Notion-style table & kanban planner", kind: "Page", action: () => navigate("/tasks") },
       { id: "p-focus", label: "Deep Focus", sub: "Timed focus sessions", kind: "Page", action: () => navigate("/focus") },
       { id: "p-analytics", label: "Analytics", sub: "Streaks, trends & city stats", kind: "Page", action: () => navigate("/analytics") },

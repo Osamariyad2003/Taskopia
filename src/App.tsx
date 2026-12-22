@@ -12,6 +12,7 @@ const TasksPage = lazy(() => import("./pages/TasksPage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const NotionPageView = lazy(() => import("./pages/NotionPageView"));
+const SocialPage = lazy(() => import("./pages/SocialPage"));
 
 export default function App() {
   const { state } = useStore();
@@ -24,6 +25,7 @@ export default function App() {
     <Suspense fallback={<div className="page-loading">Loading...</div>}>
       <Routes>
         <Route path="/welcome" element={<LandingPage />} />
+        <Route path="/visit/:token" element={<CityPage />} />
         <Route path="/*" element={<AuthedApp hasWorkspace={Boolean(state.workspace)} />} />
       </Routes>
     </Suspense>
@@ -54,6 +56,7 @@ function AuthedApp({ hasWorkspace }: { hasWorkspace: boolean }) {
         <Route path="tasks" element={<TasksPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="social" element={<SocialPage />} />
         <Route path="notion/:pageId" element={<NotionPageView />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

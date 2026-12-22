@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useCallback } from "react";
+﻿import { useEffect, useRef, useCallback, useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "../store";
 import { SIZE_SCALE } from "../constants";
@@ -241,14 +241,27 @@ export default function WorldScene({
   onSelectBuilding,
   onHoverBuilding,
   onCarTelemetry,
+  visitBuilt,
+  visitWorkspace,
 }: {
   apiRef: React.MutableRefObject<SceneAPI | null>;
   onSelectBuilding?: (task: BuiltTask) => void;
   onHoverBuilding?: (info: { task: BuiltTask; x: number; y: number } | null) => void;
   onCarTelemetry?: (info: CarTelemetry) => void;
+  visitBuilt?: BuiltTask[];
+  visitWorkspace?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { state } = useStore();
+  const { state: storeState } = useStore();
+  const state = useMemo(() => visitBuilt
+    ? {
+        ...storeState,
+        workspace: visitWorkspace || storeState.workspace,
+        activeCityId: "visited-city",
+        built: visitBuilt,
+        taskCount: visitBuilt.length,
+      }
+    : storeState, [storeState, visitBuilt, visitWorkspace]);
   const sceneReadyRef = useRef(false);
   const placementRef = useRef<{ active: boolean; callback: ((x: number, z: number) => void) | null }>({ active: false, callback: null });
   const autoRotateRef = useRef(true);
@@ -1009,6 +1022,9 @@ export default function WorldScene({
         return;
       }
       if (!humanRef.current.active) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        e.preventDefault();
+      }
       humanRef.current.keys.add(e.code);
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -1161,7 +1177,9 @@ export default function WorldScene({
         let cosY = Math.cos(c.yaw);
         let fwdV = c.vx * sinY + c.vz * cosY;
         const steerMax = 0.58 / (1 + Math.abs(fwdV) / 11);
-        const targetSteer = -steerInput * steerMax;
+        // Positive steering is right, negative steering is left. Steering
+        // yaw also reverses naturally with negative forward velocity.
+        const targetSteer = steerInput * steerMax;
         c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 9);
         let yawRate = (fwdV * Math.tan(c.steerAngle)) / 2.3;
         if (handbrake && Math.abs(fwdV) > 5) yawRate *= 1.8;

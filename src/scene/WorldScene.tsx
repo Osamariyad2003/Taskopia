@@ -391,15 +391,24 @@ export default function WorldScene({
   }, [state.settings.reducedMotion]);
   const animRef = useRef(0);
   const lastRef = useRef(performance.now());
+  const lastRenderRef = useRef(0);
 
   const initScene = useCallback(() => {
     const canvas = canvasRef.current!;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+    const isSmallScreen = window.matchMedia("(max-width: 900px)").matches;
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !isSmallScreen,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.25));
     const wrap = canvas.parentElement!;
     renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !isSmallScreen;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -868,19 +877,31 @@ export default function WorldScene({
   useEffect(() => {
     const api = initScene();
     sceneReadyRef.current = true;
+    let initialBuildFrame = 0;
 
     if (state.workspace) {
       const ws = getWorkspace(state.workspace);
       if (ws) {
         const sigMap = new Map<string, string>();
-        for (const b of state.built) {
-          const mesh = buildMeshForTask(b, ws, labelsVisibleRef.current);
-          mesh.position.set(b.x, 0, b.z);
-          mesh.scale.setScalar(SIZE_SCALE[b.size]);
-          mesh.userData = { ...b, _taskId: b.id };
-          api.worldGroup.add(mesh);
-          sigMap.set(b.id, taskSignature(b, ws.id));
-        }
+        let buildIndex = 0;
+        const addBuildingChunk = () => {
+          const chunkEnd = Math.min(buildIndex + 6, state.built.length);
+          for (; buildIndex < chunkEnd; buildIndex += 1) {
+            const b = state.built[buildIndex];
+            const mesh = buildMeshForTask(b, ws, labelsVisibleRef.current);
+            mesh.position.set(b.x, 0, b.z);
+            mesh.scale.setScalar(SIZE_SCALE[b.size]);
+            mesh.userData = { ...b, _taskId: b.id };
+            api.worldGroup.add(mesh);
+            sigMap.set(b.id, taskSignature(b, ws.id));
+          }
+          if (buildIndex < state.built.length) {
+            initialBuildFrame = requestAnimationFrame(addBuildingChunk);
+          } else {
+            api.renderer.shadowMap.needsUpdate = true;
+          }
+        };
+        addBuildingChunk();
         prevBuiltRef.current = state.built;
         prevSigRef.current = sigMap;
         prevCitySigRef.current = `${state.built.length}|${state.built.map((b) => `${Math.round(b.x)},${Math.round(b.z)}`).join(";")}`;
@@ -1058,6 +1079,16 @@ export default function WorldScene({
     // animation loop
     function loop() {
       const now = performance.now();
+      if (document.hidden) {
+        animRef.current = requestAnimationFrame(loop);
+        lastRef.current = now;
+        return;
+      }
+      if (now - lastRenderRef.current < 32) {
+        animRef.current = requestAnimationFrame(loop);
+        return;
+      }
+      lastRenderRef.current = now;
       const dt = Math.min(0.066, (now - lastRef.current) / 1000);
       lastRef.current = now;
 
@@ -1424,6 +1455,7 @@ export default function WorldScene({
 
     return () => {
       cancelAnimationFrame(animRef.current);
+      if (initialBuildFrame) cancelAnimationFrame(initialBuildFrame);
       ro?.disconnect();
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onDown);

@@ -347,6 +347,19 @@ export default function Layout() {
                     <span className="ns-notion-divider-line" />
                   </div>
                 )}
+                {effectiveCollapsed && state.notionPages.length > 0 && (
+                  <div className="ns-notion-workspace-divider collapsed" role="separator" aria-label="Notion Workspace">
+                    <span className="ns-notion-divider-line" />
+                    <span className="ns-notion-divider-mark" title="Notion Workspace" aria-label="Notion Workspace">
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#fff" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M7.2 17V7.5l9.6 9.2V7.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" strokeLinejoin="miter" />
+                        <path d="M5.8 7.2h4.1M14.1 17h4.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+                      </svg>
+                    </span>
+                    <span className="ns-notion-divider-line" />
+                  </div>
+                )}
                 {state.notionPages.map((page) => (
                   <div key={page.id} className="ns-notion-page-row">
                     <NavLink

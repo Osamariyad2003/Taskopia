@@ -430,26 +430,6 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <section className="settings-section glass">
-          <h3>About</h3>
-          <div className="about-info">
-            <p><strong>Taskopia</strong> — Your productivity builds a living city.</p>
-            <p>Every task you complete builds a landmark. Stay focused with Deep Focus mode. Watch your city grow.</p>
-            <div className="about-stats">
-              <span>Tasks: {state.taskCount}</span>
-              <span>Score: {state.score}</span>
-              <span>CO2: {state.co2}g</span>
-              <span>Focus sessions: {state.focusSessions.length}</span>
-              <span>Created: {new Date(state.createdAt).toLocaleDateString()}</span>
-            </div>
-            <div className="settings-social-row" aria-label="Social links">
-              <a href="https://github.com/Osamariyad2003" target="_blank" rel="noopener noreferrer" className="ghost">GitHub</a>
-              <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="ghost">X</a>
-              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="ghost">LinkedIn</a>
-              <a href="https://discord.com" target="_blank" rel="noopener noreferrer" className="ghost">Discord</a>
-            </div>
-          </div>
-        </section>
       </div>
 
       {deletingCityId && (

@@ -2,6 +2,7 @@ import type { BuiltTask } from "./types";
 
 export interface SharedCity {
   id: string;
+  code?: string;
   name: string;
   owner: string;
   workspace: string;
@@ -57,4 +58,14 @@ export function decodeSharedCity(value: string): SharedCity | null {
   } catch {
     return null;
   }
+}
+
+export function createCityCode(city: SharedCity): string {
+  if (city.code) return city.code;
+  const text = `${city.id}:${city.name}:${city.createdAt}`;
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash).toString(36).toUpperCase().padStart(7, "0").slice(-7);
 }

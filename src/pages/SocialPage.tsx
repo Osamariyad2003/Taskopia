@@ -11,6 +11,7 @@ import {
   FOLLOW_KEY,
   PUBLISHED_KEY,
   readSocialJson,
+  createCityCode,
   type SharedCity,
 } from "../socialCities";
 
@@ -25,6 +26,7 @@ export default function SocialPage() {
   const [following, setFollowing] = useState<string[]>(() => readSocialJson(FOLLOW_KEY, []));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shareCityModal, setShareCityModal] = useState<SharedCity | null>(null);
+  const [joinCode, setJoinCode] = useState("");
   const [published, setPublished] = useState<SharedCity[]>(() => readSocialJson(PUBLISHED_KEY, []));
   const sharedCity = useMemo(() => {
     const token = params.get("visit");
@@ -70,6 +72,7 @@ export default function SocialPage() {
       built: activeCity.built,
       createdAt: activeCity.createdAt,
     };
+    city.code = createCityCode(city);
     const next = [...published.filter((item) => item.id !== city.id), city];
     localStorage.setItem(PUBLISHED_KEY, JSON.stringify(next));
     setPublished(next);
@@ -101,8 +104,18 @@ export default function SocialPage() {
     }
   }
 
+  async function copyCityCode(city: SharedCity) {
+    try {
+      await navigator.clipboard.writeText(createCityCode(city));
+      toast("City code copied", "ok");
+    } catch {
+      toast("Could not copy the code", "warn");
+    }
+  }
+
   async function nativeShare(city: SharedCity) {
     const url = `${window.location.origin}/visit/${encodeSharedCity(city)}`;
+    const code = createCityCode(city);
     if (!navigator.share) {
       await copyShareLink(city);
       return;
@@ -110,7 +123,7 @@ export default function SocialPage() {
     try {
       await navigator.share({
         title: `${city.name} — Taskopia City`,
-        text: `Visit ${city.name}, built by ${city.owner}, in 3D.`,
+        text: `Visit ${city.name}, built by ${city.owner}, in 3D.\nCity code: ${code}`,
         url,
       });
     } catch (error) {
@@ -118,6 +131,29 @@ export default function SocialPage() {
         toast("Could not open sharing", "warn");
       }
     }
+  }
+
+  function joinCity() {
+    const trimmed = joinCode.trim();
+    const raw = trimmed.split("/").pop()?.trim().replace(/\s+/g, "") || "";
+    const clean = raw.toLowerCase().startsWith("ey") ? raw : raw.toUpperCase();
+    if (!clean) {
+      toast("Enter a city code", "warn");
+      return;
+    }
+    if (clean.startsWith("ey")) {
+      navigate(`/visit/${clean}`);
+      return;
+    }
+    const match = [...published, ...featuredCities].find((city) =>
+      createCityCode(city) === clean
+      || city.id.toUpperCase().replace(/^SHARED-/, "").startsWith(clean)
+    );
+    if (!match) {
+      toast("City code not found on this device", "warn");
+      return;
+    }
+    navigate(`/visit/${encodeSharedCity(match)}`);
   }
 
   function closeVisit() {
@@ -137,6 +173,21 @@ export default function SocialPage() {
           Publish & Share City
         </button>
       </header>
+
+      <form className="social-join" onSubmit={(event) => { event.preventDefault(); joinCity(); }}>
+        <div>
+          <strong>Join by city code</strong>
+          <span>Enter a friend's code or paste a visit link</span>
+        </div>
+        <input
+          value={joinCode}
+          onChange={(event) => setJoinCode(event.target.value)}
+          placeholder="CITY-CODE"
+          aria-label="City code"
+          maxLength={120}
+        />
+        <button type="submit" className="build-btn">Visit</button>
+      </form>
 
       <div className="social-toolbar">
         <label className="social-search">
@@ -215,6 +266,11 @@ export default function SocialPage() {
             <p className="eyebrow">Share city</p>
             <h2>{shareCityModal.name}</h2>
             <p>Send this link to let friends explore your city in 3D.</p>
+            <div className="social-share-code">
+              <span>City code</span>
+              <strong>{createCityCode(shareCityModal)}</strong>
+              <button type="button" onClick={() => copyCityCode(shareCityModal)}>Copy code</button>
+            </div>
             <div className="social-share-link">
               <span>{window.location.origin}/visit/{encodeSharedCity(shareCityModal).slice(0, 10)}…</span>
               <button type="button" onClick={() => copyShareLink(shareCityModal)}>Copy</button>

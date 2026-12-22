@@ -26,6 +26,7 @@ export default function App() {
       <Routes>
         <Route path="/welcome" element={<LandingPage />} />
         <Route path="/visit/:token" element={<CityPage />} />
+        <Route path="/join/:code" element={<CityPage />} />
         <Route path="/*" element={<AuthedApp hasWorkspace={Boolean(state.workspace)} />} />
       </Routes>
     </Suspense>

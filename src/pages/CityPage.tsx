@@ -17,7 +17,14 @@ import BuildingCustomizer from "../components/BuildingCustomizer";
 import HumanViewControls from "../components/HumanViewControls";
 import CreateCityModal from "../components/CreateCityModal";
 import NotionTaskDrawer, { type NotionDrawerTarget } from "../components/NotionTaskDrawer";
-import { decodeSharedCity } from "../socialCities";
+import {
+  createCityCode,
+  decodeSharedCity,
+  featuredCities,
+  PUBLISHED_KEY,
+  readSocialJson,
+  type SharedCity,
+} from "../socialCities";
 import type { BuiltTask } from "../types";
 
 export default function CityPage() {
@@ -46,13 +53,18 @@ export default function CityPage() {
   const [notionTarget, setNotionTarget] = useState<NotionDrawerTarget | null>(null);
   const [relocatingTask, setRelocatingTask] = useState<BuiltTask | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { token: visitToken } = useParams<{ token: string }>();
+  const { token: visitToken, code: joinCode } = useParams<{ token?: string; code?: string }>();
   const prevLevel = useRef(state.level);
+  const codeMatch = joinCode
+    ? [...readSocialJson<SharedCity[]>(PUBLISHED_KEY, []), ...featuredCities].find((city) =>
+        createCityCode(city) === joinCode.toUpperCase()
+      )
+    : null;
   const visitedCity = visitToken
     ? decodeSharedCity(visitToken)
     : searchParams.get("visit")
       ? decodeSharedCity(searchParams.get("visit") || "")
-      : null;
+      : codeMatch || null;
   const isVisiting = Boolean(visitedCity);
 
   useEffect(() => {

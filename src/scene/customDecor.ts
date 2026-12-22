@@ -14,8 +14,27 @@ export function enhanceBuildingShine(root: THREE.Object3D) {
         }
         return material;
       }
-      const physical = new THREE.MeshPhysicalMaterial();
-      physical.copy(material);
+      const physical = new THREE.MeshPhysicalMaterial({
+        color: material.color?.clone(),
+        map: material.map,
+        normalMap: material.normalMap,
+        normalScale: material.normalScale?.clone(),
+        roughnessMap: material.roughnessMap,
+        metalnessMap: material.metalnessMap,
+        aoMap: material.aoMap,
+        emissive: material.emissive?.clone(),
+        emissiveMap: material.emissiveMap,
+        emissiveIntensity: material.emissiveIntensity,
+        transparent: material.transparent,
+        opacity: material.opacity,
+        side: material.side,
+        alphaMap: material.alphaMap,
+        alphaTest: material.alphaTest,
+        depthWrite: material.depthWrite,
+        depthTest: material.depthTest,
+        wireframe: material.wireframe,
+        visible: material.visible,
+      });
       physical.roughness = Math.max(physical.roughness * 0.88, 0.42);
       physical.metalness = Math.min(0.65, physical.metalness + 0.06);
       physical.clearcoat = 0.18;

@@ -223,6 +223,19 @@ export default function SettingsPage() {
                 onChange={e => dispatch({ type: "SET_SETTING", key: "night", value: e.target.checked })}
               />
             </label>
+            {!isSmallScreen && (
+              <label className="settings-toggle">
+                <div>
+                  <strong>Phone preview frame</strong>
+                  <span>Test the mobile layout in a 390×844 frame</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={phonePreview}
+                  onChange={(e) => setPhonePreview(e.target.checked)}
+                />
+              </label>
+            )}
           </div>
         </section>
 
@@ -245,19 +258,6 @@ export default function SettingsPage() {
             <span className="car-settings-edit">Customize →</span>
           </button>
 
-          {!isSmallScreen && (
-            <label className="settings-toggle settings-preview-toggle">
-              <div>
-                <strong>Phone preview frame</strong>
-                <span>Test the mobile layout in a phone-sized frame</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={phonePreview}
-                onChange={(e) => setPhonePreview(e.target.checked)}
-              />
-            </label>
-          )}
         </section>
 
         <section className="settings-section glass">
@@ -441,6 +441,12 @@ export default function SettingsPage() {
               <span>CO2: {state.co2}g</span>
               <span>Focus sessions: {state.focusSessions.length}</span>
               <span>Created: {new Date(state.createdAt).toLocaleDateString()}</span>
+            </div>
+            <div className="settings-social-row" aria-label="Social links">
+              <a href="https://github.com/Osamariyad2003" target="_blank" rel="noopener noreferrer" className="ghost">GitHub</a>
+              <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="ghost">X</a>
+              <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="ghost">LinkedIn</a>
+              <a href="https://discord.com" target="_blank" rel="noopener noreferrer" className="ghost">Discord</a>
             </div>
           </div>
         </section>

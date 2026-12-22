@@ -262,6 +262,7 @@ function AutoGrowText({
   return (
     <textarea
       ref={ref}
+      dir="auto"
       className={`npage-inline-editor ${className || ""}`}
       value={value}
       placeholder={placeholder || "Type something..."}
@@ -322,6 +323,7 @@ function EditableTextSpan({
   return (
     <span
       className={`npage-editable-hit ${className || ""}${raw ? "" : " is-placeholder"}`}
+      dir="auto"
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) return;
         ctx.setEditingId(block.id);
@@ -1371,28 +1373,24 @@ export default function NotionPageView() {
         </div>
 
         <div className="npage-actions">
-          {/* Primary Top Action: Add as Building (always accessible in the top bar) */}
-          <button
-            type="button"
-            className="build-btn npage-btn"
-            onClick={handleAddAsBuilding}
-            title={
-              linkedBuilding
-                ? "Customize or update this page's 3D building"
-                : "Add this Notion page as a 3D building in your city"
-            }
-          >
-            <span>{linkedBuilding ? "+ Add as Building" : "+ Add as Building"}</span>
-          </button>
-
           {linkedBuilding && (
             <button
               type="button"
-              className="ghost npage-btn npage-view3d-btn"
+              className="build-btn npage-btn npage-view3d-btn"
               onClick={() => handleViewBuilding(linkedBuilding.id)}
               title="Jump directly to this page's 3D building in your city"
             >
               <span>{CATEGORY_INFO[linkedBuilding.category || "office"]?.icon || "🏢"} View in 3D →</span>
+            </button>
+          )}
+          {!linkedBuilding && (
+            <button
+              type="button"
+              className="build-btn npage-btn"
+              onClick={handleAddAsBuilding}
+              title="Add this Notion page as a 3D building in your city"
+            >
+              <span>+ Add as Building</span>
             </button>
           )}
 
@@ -1575,13 +1573,6 @@ export default function NotionPageView() {
                 <>
                   <button
                     type="button"
-                    className="build-btn npage-btn"
-                    onClick={() => handleViewBuilding(linkedBuilding.id)}
-                  >
-                    Open in 3D City →
-                  </button>
-                  <button
-                    type="button"
                     className="ghost npage-btn"
                     onClick={() => setCustomizerOpen(true)}
                   >
@@ -1590,13 +1581,6 @@ export default function NotionPageView() {
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="build-btn npage-btn"
-                    onClick={() => buildLandmarkForPage(page)}
-                  >
-                    + Add as Building
-                  </button>
                   <button
                     type="button"
                     className="ghost npage-btn"

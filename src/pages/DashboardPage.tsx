@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useStore, useBuildTask } from "../store";
+import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { getWorkspace, getActiveCity } from "../utils";
 import { SIZES, CATEGORIES } from "../constants";
@@ -12,7 +12,6 @@ import type { BuildCategory, BuildingCustom, BuiltTask, Size, TodoItem, TodoPrio
 
 export default function DashboardPage() {
   const { state, dispatch } = useStore();
-  const buildTask = useBuildTask();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -20,7 +19,6 @@ export default function DashboardPage() {
   const activeCity = getActiveCity(state);
 
   const [quickText, setQuickText] = useState("");
-  const [quickMode, setQuickMode] = useState<"todo" | "build">("todo");
   const [quickSize, setQuickSize] = useState<Size>("medium");
   const [quickCategory, setQuickCategory] = useState<BuildCategory>("office");
   const [quickPriority, setQuickPriority] = useState<TodoPriority>("medium");
@@ -43,20 +41,15 @@ export default function DashboardPage() {
   function handleQuickSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!quickText.trim()) return;
-    if (quickMode === "todo") {
-      dispatch({
-        type: "ADD_TODO",
-        text: quickText.trim(),
-        size: quickSize,
-        category: quickCategory,
-        priority: quickPriority,
-        custom: quickCustom,
-      });
-      toast("Added to your task queue", "ok");
-    } else {
-      buildTask(quickText.trim(), quickSize, { category: quickCategory, custom: quickCustom });
-      toast(`Built ${CATEGORY_INFO[quickCategory].label}: ${quickText.trim()}`, "ok");
-    }
+    dispatch({
+      type: "ADD_TODO",
+      text: quickText.trim(),
+      size: quickSize,
+      category: quickCategory,
+      priority: quickPriority,
+      custom: quickCustom,
+    });
+    toast("Added to your task queue", "ok");
     setQuickText("");
     setQuickCustom(undefined);
   }
@@ -95,15 +88,6 @@ export default function DashboardPage() {
           <form className="do-card glass" onSubmit={handleQuickSubmit}>
             <div className="do-card-head">
               <h3>{isSimpleFirstRun ? "Add Your First Task" : "Quick Capture"}</h3>
-              <div className="do-seg">
-                <button
-                  type="button"
-                  className={quickMode === "todo" ? "active" : ""}
-                  onClick={() => setQuickMode("todo")}
-                >
-                  New Task
-                </button>
-              </div>
             </div>
 
             <div className="do-composer-row">
@@ -111,7 +95,7 @@ export default function DashboardPage() {
                 className="input do-composer-input"
                 value={quickText}
                 onChange={(e) => setQuickText(e.target.value)}
-                placeholder={quickMode === "todo" ? "What do you want to get done?" : "Log completed task & raise a building..."}
+                placeholder="What do you want to get done?"
               />
               {showQuickOptions && (
                 <>
@@ -120,22 +104,20 @@ export default function DashboardPage() {
                       <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
-                  {quickMode === "todo" && (
-                    <select
-                      className="select do-composer-select"
-                      value={quickPriority}
-                      onChange={(e) => setQuickPriority(e.target.value as TodoPriority)}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select>
-                  )}
+                  <select
+                    className="select do-composer-select"
+                    value={quickPriority}
+                    onChange={(e) => setQuickPriority(e.target.value as TodoPriority)}
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
                 </>
               )}
               {!showQuickOptions && (
                 <button type="submit" className="build-btn" style={{ height: 42, flexShrink: 0 }}>
-                  {quickMode === "todo" ? "Add Task" : "Build"}
+                  Add Task
                 </button>
               )}
             </div>
@@ -175,7 +157,7 @@ export default function DashboardPage() {
                     {quickCustom ? "Customized ✓" : "Customize 3D"}
                   </button>
                   <button type="submit" className="build-btn" style={{ height: 40 }}>
-                    {quickMode === "todo" ? "Add Task" : "Build"}
+                    Add Task
                   </button>
                 </div>
               </div>
@@ -281,8 +263,8 @@ export default function DashboardPage() {
 
       {showCustomizer && (
         <BuildingCustomizer
-          title={quickMode === "todo" ? "Design Planned Building" : "Customize & Build Landmark"}
-          submitLabel={quickMode === "todo" ? "Save Design to Form" : "Build in City"}
+          title="Design Planned Building"
+          submitLabel="Save Design to Form"
           initialText={quickText}
           initialSize={quickSize}
           initialCategory={quickCategory}
@@ -294,12 +276,6 @@ export default function DashboardPage() {
             setQuickCategory(res.category);
             setQuickCustom(res.custom);
             setShowCustomizer(false);
-            if (quickMode === "build") {
-              buildTask(res.text, res.size, { category: res.category, custom: res.custom });
-              toast(`Built custom ${CATEGORY_INFO[res.category].label}: ${res.text}`, "ok");
-              setQuickText("");
-              setQuickCustom(undefined);
-            }
           }}
         />
       )}

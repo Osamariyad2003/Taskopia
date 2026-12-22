@@ -673,7 +673,7 @@ export default function TasksPage() {
                       <span className="kc-cat">{CATEGORY_INFO[t.category]?.icon} {CATEGORY_INFO[t.category]?.label}</span>
                       <span className={`prio-badge ${t.priority}`}>{t.priority}</span>
                     </div>
-                    <div className="kc-title">{t.text}</div>
+                    <div className="kc-title" dir="auto">{t.text}</div>
                     <div className="kc-meta">
                       <span className={`chip ${chipClass(t.size)}`}>{t.size}</span>
                       {subTotal > 0 && <span className="kc-notion-pill">☑ {subDone}/{subTotal}</span>}
@@ -763,7 +763,7 @@ export default function TasksPage() {
                       <span className="kc-cat">{CATEGORY_INFO[b.category || "office"]?.icon} {CATEGORY_INFO[b.category || "office"]?.label}</span>
                       <span className="td-score">+{SIZE_SCORE[b.size]}</span>
                     </div>
-                    <div className="kc-title">{b.text}</div>
+                    <div className="kc-title" dir="auto">{b.text}</div>
                     <div className="kc-meta">
                       <span className={`chip ${chipClass(b.size)}`}>{b.size}</span>
                       <span className="td-time">{formatTime(b.t)}</span>
@@ -776,10 +776,14 @@ export default function TasksPage() {
                       <button type="button" className="kc-btn" onClick={() => setEditingBuilt(b)}>Customize 3D</button>
                       <button
                         type="button"
-                        className="kc-btn del"
+                        className="icon-btn-sm kc-remove"
+                        title="Remove landmark"
+                        aria-label="Remove landmark"
                         onClick={() => { dispatch({ type: "REMOVE_TASK", id: b.id }); toast("Removed", "warn"); }}
                       >
-                        Remove
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" width="14" height="14">
+                          <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                        </svg>
                       </button>
                     </div>
                   </div>
@@ -807,7 +811,12 @@ export default function TasksPage() {
                   Source {sortKey === "source" && (sortDir === "asc" ? "^" : "v")}
                 </th>
                 <th className="sortable" onClick={() => handleSort("time")}>
-                  Built {sortKey === "time" && (sortDir === "asc" ? "^" : "v")}
+                  <span>Built</span>
+                  {sortKey === "time" && (
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-label={sortDir === "asc" ? "Ascending" : "Descending"}>
+                      {sortDir === "asc" ? <polyline points="4 10 8 6 12 10" /> : <polyline points="4 6 8 10 12 6" />}
+                    </svg>
+                  )}
                 </th>
                 <th></th>
               </tr>
@@ -820,7 +829,7 @@ export default function TasksPage() {
                 <tr key={b.id} className={selected.has(b.id) ? "selected" : ""}>
                   <td><input type="checkbox" checked={selected.has(b.id)} onChange={() => toggleSelect(b.id)} /></td>
                   <td className="td-name td-name-link" onClick={() => setOpenTask({ kind: "built", id: b.id })}>
-                    <strong>{CATEGORY_INFO[b.category || "office"]?.icon} {b.text}</strong>
+                    <strong dir="auto">{CATEGORY_INFO[b.category || "office"]?.icon} {b.text}</strong>
                     {ws && (
                       <span className="td-building">
                         {CATEGORY_INFO[b.category || "office"]?.label || ws.objects[b.size]}

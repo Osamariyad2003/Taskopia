@@ -172,7 +172,7 @@ export default function NotionTaskDrawer({
             <span>/</span>
             <span>{section.label}</span>
             <span>/</span>
-            <span className="np-crumb-cur">{titleDraft || "Untitled"}</span>
+            <span className="np-crumb-cur" dir="auto">{titleDraft || "Untitled"}</span>
           </div>
 
           <div className="np-top-actions">
@@ -231,6 +231,7 @@ export default function NotionTaskDrawer({
             <span className="np-page-icon">{CATEGORY_INFO[category]?.icon}</span>
             <input
               className="np-title-input"
+              dir="auto"
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={commitTitle}
@@ -416,6 +417,7 @@ export default function NotionTaskDrawer({
             </div>
             <textarea
               className="np-notes-area"
+              dir="auto"
               value={notesDraft}
               onChange={(e) => setNotesDraft(e.target.value)}
               onBlur={commitNotes}

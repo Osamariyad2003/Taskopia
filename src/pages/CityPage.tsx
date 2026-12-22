@@ -913,21 +913,20 @@ export default function CityPage() {
         {carView && (
           <div className="car-hud">
             <div className="car-hud-top glass">
-              <div className="car-speedo">
-                <span className={`car-gear gear-${carTelemetry.gear.toLowerCase()}`}>{carTelemetry.gear}</span>
-                <strong>{carTelemetry.speedKmh}</strong>
-                <small>km/h</small>
-              </div>
-
-              <div className="car-hud-meta-btns">
+              <div className="car-telemetry-pill">
+                <span className="car-gear">{carTelemetry.gear}</span>
+                <span>·</span>
+                <strong>{carTelemetry.speedKmh} km/h</strong>
+                <span>·</span>
                 <button
                   type="button"
                   className="car-mini-btn"
                   onClick={toggleCarCamera}
                   title="Switch camera angle (C)"
                 >
-                  🎥 {carTelemetry.camMode === "chase" ? "Chase" : "Hood"}
+                  {carTelemetry.camMode === "chase" ? "Chase" : "Hood"}
                 </button>
+                <span>·</span>
                 <button
                   type="button"
                   className="car-mini-btn danger"

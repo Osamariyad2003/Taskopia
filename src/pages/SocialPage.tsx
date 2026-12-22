@@ -244,11 +244,13 @@ export default function SocialPage() {
                     <button type="button" className="ghost" onClick={() => toggleFollow(city.id)}>
                       {following.includes(city.id) ? "Following ✓" : "Follow"}
                     </button>
-                    <button type="button" className="ghost" onClick={() => shareCity(city)} title="Share city link">
-                      Share
-                    </button>
                     <button type="button" className="build-btn" onClick={() => openCity(city)}>
                       Visit City →
+                    </button>
+                    <button type="button" className="icon-btn-sm" onClick={() => shareCity(city)} title="Share city link" aria-label="Share city link">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="15" height="15">
+                        <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.6" y1="10.5" x2="15.4" y2="6.5" /><line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
+                      </svg>
                     </button>
                   </div>
                 </div>

@@ -121,10 +121,10 @@ export function buildStreetLights(positions: { x: number; z: number; axis: "x" |
     group.add(arm);
 
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 10, 8),
-      mat(LAMP_GLOW, { rough: 0.3, emissive: LAMP_GLOW, emissiveI: 0.8 })
+      new THREE.SphereGeometry(0.24, 12, 10),
+      mat(LAMP_GLOW, { rough: 0.25, emissive: LAMP_GLOW, emissiveI: 2.2 })
     );
-    const light = new THREE.PointLight(LAMP_GLOW, 0.4, 12, 2);
+    const light = new THREE.PointLight(LAMP_GLOW, 1.4, 14, 2);
     if (usesXAxis) {
       bulb.position.set(p.x - Math.sign(p.x) * 1.0, 3.3, p.z);
       light.position.set(p.x - Math.sign(p.x) * 1.0, 3.2, p.z);

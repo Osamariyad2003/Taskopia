@@ -24,6 +24,7 @@ export default function SocialPage() {
   const [section, setSection] = useState("all");
   const [following, setFollowing] = useState<string[]>(() => readSocialJson(FOLLOW_KEY, []));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [shareCityModal, setShareCityModal] = useState<SharedCity | null>(null);
   const [published, setPublished] = useState<SharedCity[]>(() => readSocialJson(PUBLISHED_KEY, []));
   const sharedCity = useMemo(() => {
     const token = params.get("visit");
@@ -81,26 +82,40 @@ export default function SocialPage() {
 
   async function shareCity(city: SharedCity) {
     const url = `${window.location.origin}/visit/${encodeSharedCity(city)}`;
-    const shareData = {
-      title: `${city.name} — Taskopia City`,
-      text: `Visit ${city.name}, built by ${city.owner}, in 3D.`,
-      url,
-    };
+    setShareCityModal(city);
     try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-        toast("City share opened", "ok");
-      } else {
-        await navigator.clipboard.writeText(url);
-        toast("City visit link copied", "ok");
-      }
+      await navigator.clipboard?.writeText(url);
+      toast("City visit link ready", "ok");
+    } catch {
+      toast("City visit link ready", "ok");
+    }
+  }
+
+  async function copyShareLink(city: SharedCity) {
+    const url = `${window.location.origin}/visit/${encodeSharedCity(city)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("City visit link copied", "ok");
+    } catch {
+      toast("Could not copy the link", "warn");
+    }
+  }
+
+  async function nativeShare(city: SharedCity) {
+    const url = `${window.location.origin}/visit/${encodeSharedCity(city)}`;
+    if (!navigator.share) {
+      await copyShareLink(city);
+      return;
+    }
+    try {
+      await navigator.share({
+        title: `${city.name} — Taskopia City`,
+        text: `Visit ${city.name}, built by ${city.owner}, in 3D.`,
+        url,
+      });
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      try {
-        await navigator.clipboard.writeText(url);
-        toast("City visit link copied", "ok");
-      } catch {
-        toast("Could not copy the link", "warn");
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        toast("Could not open sharing", "warn");
       }
     }
   }
@@ -189,6 +204,28 @@ export default function SocialPage() {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {shareCityModal && (
+        <div className="modal-backdrop" onClick={(event) => event.target === event.currentTarget && setShareCityModal(null)}>
+          <div className="social-share-modal">
+            <button type="button" className="icon-btn-sm social-close" onClick={() => setShareCityModal(null)} aria-label="Close">×</button>
+            <div className="social-share-icon">🏙️</div>
+            <p className="eyebrow">Share city</p>
+            <h2>{shareCityModal.name}</h2>
+            <p>Send this link to let friends explore your city in 3D.</p>
+            <div className="social-share-link">
+              <span>{window.location.origin}/visit/{encodeSharedCity(shareCityModal).slice(0, 10)}…</span>
+              <button type="button" onClick={() => copyShareLink(shareCityModal)}>Copy</button>
+            </div>
+            <div className="social-share-actions">
+              <button type="button" className="ghost" onClick={() => copyShareLink(shareCityModal)}>Copy Link</button>
+              <button type="button" className="build-btn" onClick={() => nativeShare(shareCityModal)}>
+                Share with Friends
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

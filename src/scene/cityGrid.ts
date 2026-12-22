@@ -539,7 +539,7 @@ export interface InfraConfig {
 
 export function getInfraConfig(taskCount: number): InfraConfig {
   return {
-    streetlights: taskCount >= 5,
+    streetlights: taskCount >= 1,
     trees: taskCount >= 10,
     centralPlaza: taskCount >= 15,
     benches: taskCount >= 25,

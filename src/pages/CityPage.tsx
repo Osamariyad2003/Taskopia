@@ -210,20 +210,7 @@ export default function CityPage() {
       api.exitHumanView();
       setHumanView(false);
     }
-    if (preset === "iso" || preset === "reset") {
-      api.ctrls.theta = Math.PI * 0.25;
-      api.ctrls.phi = Math.PI * 0.32;
-      api.ctrls.dist = 48;
-      api.ctrls.target.set(0, 1.2, 0);
-    } else if (preset === "top") {
-      api.ctrls.phi = 0.22;
-      api.ctrls.dist = 68;
-      api.ctrls.target.set(0, 0, 0);
-    } else if (preset === "street") {
-      api.ctrls.phi = Math.PI * 0.44;
-      api.ctrls.dist = 28;
-      api.ctrls.target.set(0, 1.8, 0);
-    }
+    api.resetCamera(preset);
   }
 
   function toggleHumanView(startX?: number, startZ?: number) {
@@ -883,9 +870,7 @@ export default function CityPage() {
                 className="icon-btn"
                 title="Zoom in"
                 onClick={() => {
-                  if (sceneApi.current) {
-                    sceneApi.current.ctrls.dist = Math.max(14, sceneApi.current.ctrls.dist * 0.85);
-                  }
+                  sceneApi.current?.zoomCamera(0.85);
                 }}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -896,9 +881,7 @@ export default function CityPage() {
                 className="icon-btn"
                 title="Zoom out"
                 onClick={() => {
-                  if (sceneApi.current) {
-                    sceneApi.current.ctrls.dist = Math.min(150, sceneApi.current.ctrls.dist * 1.18);
-                  }
+                  sceneApi.current?.zoomCamera(1.18);
                 }}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

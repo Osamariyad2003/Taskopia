@@ -163,6 +163,8 @@ export interface SceneAPI {
   enterPlacementMode: (onPlace: (x: number, z: number) => void, opts?: PlacementOptions) => void;
   exitPlacementMode: () => void;
   setAutoRotate: (enabled: boolean) => void;
+  resetCamera: (preset?: "iso" | "top" | "street" | "reset") => void;
+  zoomCamera: (factor: number) => void;
   enterHumanView: (startX?: number, startZ?: number) => void;
   exitHumanView: () => void;
   stepHuman: (forward: number, strafe: number) => void;
@@ -601,6 +603,31 @@ export default function WorldScene({
       autoRotateRef.current = enabled;
     };
 
+    const resetCamera = (preset: "iso" | "top" | "street" | "reset" = "reset") => {
+      if (preset === "top") {
+        ctrls.theta = Math.PI * 0.25;
+        ctrls.phi = 0.22;
+        ctrls.dist = 68;
+        ctrls.target.set(0, 0, 0);
+      } else if (preset === "street") {
+        ctrls.theta = Math.PI * 0.25;
+        ctrls.phi = Math.PI * 0.44;
+        ctrls.dist = 28;
+        ctrls.target.set(0, 1.8, 0);
+      } else {
+        ctrls.theta = Math.PI * 0.25;
+        ctrls.phi = Math.PI * 0.32;
+        ctrls.dist = 48;
+        ctrls.target.set(0, 1.2, 0);
+      }
+      applyCam(apiRef.current!);
+    };
+
+    const zoomCamera = (factor: number) => {
+      ctrls.dist = clamp(ctrls.dist * factor, 14, 150);
+      applyCam(apiRef.current!);
+    };
+
     const _collisionBox = new THREE.Box3();
     const _playerMin = new THREE.Vector3();
     const _playerMax = new THREE.Vector3();
@@ -879,7 +906,7 @@ export default function WorldScene({
       return false;
     };
 
-    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, enterHumanView, exitHumanView, stepHuman, moveHuman, enterCarView, exitCarView, setCarControl, setCarCameraMode, setCarColor, setLabelsVisible, getHumanPos, placeAtNearest };
+    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, resetCamera, zoomCamera, enterHumanView, exitHumanView, stepHuman, moveHuman, enterCarView, exitCarView, setCarControl, setCarCameraMode, setCarColor, setLabelsVisible, getHumanPos, placeAtNearest };
     apiRef.current = api;
 
     applyCam(api);

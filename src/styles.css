@@ -3185,6 +3185,34 @@ p { margin: 0; line-height: 1.55; }
   background: var(--line);
   margin: 14px 8px 8px;
 }
+.ns-notion-workspace-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 8px 8px;
+  color: var(--ink-mute);
+}
+.ns-notion-divider-line {
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.ns-notion-divider-mark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  border-radius: 6px;
+  background: var(--bg-1);
+  color: var(--ink);
+  box-shadow: 0 0 0 4px var(--bg-1);
+}
+.ns-notion-divider-mark svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
 .ns-notion-page-row {
   display: flex;
   align-items: center;

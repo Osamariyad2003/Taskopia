@@ -18,9 +18,9 @@ function usePreviewScene(
     const wrap = canvas.parentElement;
     if (!wrap) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
+    renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
@@ -28,7 +28,7 @@ function usePreviewScene(
     scene.add(new THREE.HemisphereLight(0xdbeafe, 0x263238, 1.8));
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(5, 8, 7);
-    key.castShadow = true;
+    key.castShadow = false;
     scene.add(key);
 
     const pedestal = new THREE.Mesh(
@@ -36,7 +36,7 @@ function usePreviewScene(
       new THREE.MeshStandardMaterial({ color: 0x243244, roughness: 0.75, metalness: 0.12 }),
     );
     pedestal.position.y = -0.12;
-    pedestal.receiveShadow = true;
+    pedestal.receiveShadow = false;
     scene.add(pedestal);
 
     const model = buildModel(scene);
@@ -59,6 +59,10 @@ function usePreviewScene(
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
+    const visibilityObserver = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { rootMargin: "100px" })
+      : null;
+    visibilityObserver?.observe(wrap);
 
     const down = (event: PointerEvent) => {
       drag = true;
@@ -80,7 +84,15 @@ function usePreviewScene(
     canvas.addEventListener("pointercancel", up);
 
     let raf = 0;
+    let visible = true;
+    let lastRender = 0;
     const tick = () => {
+      const now = performance.now();
+      if (!visible || document.hidden || now - lastRender < 32) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastRender = now;
       if (!drag) theta += 0.006;
       camera.position.set(
         dist * Math.sin(phi) * Math.cos(theta),
@@ -96,6 +108,7 @@ function usePreviewScene(
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      visibilityObserver?.disconnect();
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", up);

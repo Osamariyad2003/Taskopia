@@ -124,16 +124,12 @@ export function buildStreetLights(positions: { x: number; z: number; axis: "x" |
       new THREE.SphereGeometry(0.24, 12, 10),
       mat(LAMP_GLOW, { rough: 0.25, emissive: LAMP_GLOW, emissiveI: 2.2 })
     );
-    const light = new THREE.PointLight(LAMP_GLOW, 1.4, 14, 2);
     if (usesXAxis) {
       bulb.position.set(p.x - Math.sign(p.x) * 1.0, 3.3, p.z);
-      light.position.set(p.x - Math.sign(p.x) * 1.0, 3.2, p.z);
     } else {
       bulb.position.set(p.x, 3.3, p.z - Math.sign(p.z) * 1.0);
-      light.position.set(p.x, 3.2, p.z - Math.sign(p.z) * 1.0);
     }
     group.add(bulb);
-    group.add(light);
   }
 
   return group;
@@ -414,7 +410,10 @@ export function buildAmbientCars(roads: Road[], seed: number): THREE.Group {
   let s = seed || 42;
   const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
 
+  let carsAdded = 0;
+  const maxCars = typeof navigator !== "undefined" && window.matchMedia("(max-width: 900px)").matches ? 3 : 8;
   for (const road of roads) {
+    if (carsAdded >= maxCars) break;
     if (rng() > 0.55) continue;
     const color = CAR_COLORS[Math.floor(rng() * CAR_COLORS.length)];
     const car = buildOneCar(color);
@@ -435,6 +434,7 @@ export function buildAmbientCars(roads: Road[], seed: number): THREE.Group {
       car.userData.drive = { vertical: true, min: road.z - span, max: road.z + span, dir, speed };
     }
     group.add(car);
+    carsAdded += 1;
   }
   return group;
 }
@@ -445,7 +445,10 @@ export function buildPedestrians(roads: Road[], count: number): THREE.Group {
   let s = (count + 1) * 7919;
   const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
 
-  const targetCount = Math.min(24, Math.max(4, count * 2));
+  const isSmallScreen = typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
+  const targetCount = isSmallScreen
+    ? Math.min(8, Math.max(3, count))
+    : Math.min(16, Math.max(4, count));
   for (let i = 0; i < targetCount && roads.length > 0; i++) {
     const road = roads[i % roads.length];
     const ped = buildPedestrian(i * 137 + count * 31);

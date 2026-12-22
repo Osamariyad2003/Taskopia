@@ -396,13 +396,19 @@ export default function WorldScene({
   const initScene = useCallback(() => {
     const canvas = canvasRef.current!;
     const isSmallScreen = window.matchMedia("(max-width: 900px)").matches;
+    const lowPowerDevice = (navigator.hardwareConcurrency || 8) <= 4;
     const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: !isSmallScreen,
       alpha: false,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.25));
+    renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio || 1,
+        isSmallScreen ? 1 : lowPowerDevice ? 1 : 1.25,
+      ),
+    );
     const wrap = canvas.parentElement!;
     renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
     renderer.shadowMap.enabled = !isSmallScreen;

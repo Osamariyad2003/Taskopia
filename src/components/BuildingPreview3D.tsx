@@ -36,10 +36,10 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     const w = Math.max(200, wrap.clientWidth);
     const h = Math.max(140, wrap.clientHeight || height);
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     renderer.setSize(w, h, false);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -51,7 +51,7 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     scene.add(hemi);
     const dir = new THREE.DirectionalLight(0xfff4d6, 1.25);
     dir.position.set(8, 14, 10);
-    dir.castShadow = true;
+    dir.castShadow = false;
     scene.add(dir);
     const rim = new THREE.DirectionalLight(0x7ee0b1, 0.35);
     rim.position.set(-8, 6, -8);
@@ -63,7 +63,7 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
       new THREE.MeshStandardMaterial({ color: 0x1a2536, roughness: 0.75, metalness: 0.15 }),
     );
     base.position.y = -0.125;
-    base.receiveShadow = true;
+    base.receiveShadow = false;
     scene.add(base);
 
     const ring = new THREE.Mesh(
@@ -105,8 +105,16 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
 
     let raf = 0;
     let last = performance.now();
+    let visible = true;
+    let lastRender = 0;
     const tick = () => {
       const now = performance.now();
+      if (!visible || document.hidden || now - lastRender < 32) {
+        raf = requestAnimationFrame(tick);
+        last = now;
+        return;
+      }
+      lastRender = now;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!drag.active) ctrls.theta += dt * 0.45;
@@ -131,10 +139,15 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     window.addEventListener("resize", onResize);
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     ro?.observe(wrap);
+    const visibilityObserver = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { rootMargin: "100px" })
+      : null;
+    visibilityObserver?.observe(wrap);
 
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
+      visibilityObserver?.disconnect();
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);

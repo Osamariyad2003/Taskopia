@@ -549,9 +549,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastActiveAt: Date.now() }));
-    } catch { /* quota */ }
+    const write = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastActiveAt: Date.now() }));
+      } catch {
+        // localStorage quota or privacy mode; keep the in-memory state intact.
+      }
+    };
+    const timer = window.setTimeout(write, 250);
+    const handlePageHide = () => write();
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", handlePageHide);
+    };
   }, [state]);
 
   useEffect(() => {

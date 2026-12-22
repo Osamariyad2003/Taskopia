@@ -7,6 +7,7 @@ import { SIZE_SCALE } from "../constants";
 import { buildObjectMesh } from "../scene/builders";
 import { buildCategoryMesh } from "../scene/cityBuilders";
 import { buildPedestrian } from "../scene/skyAndTextures";
+import { enhanceBuildingShine } from "../scene/customDecor";
 import type { BuildCategory, BuildingCustom, Size } from "../types";
 
 interface Props {
@@ -37,13 +38,13 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     const w = Math.max(200, wrap.clientWidth);
     const h = Math.max(140, wrap.clientHeight || height);
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.14;
 
     const scene = new THREE.Scene();
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -51,13 +52,13 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     pmremGenerator.dispose();
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
 
-    const hemi = new THREE.HemisphereLight(0xcbe2f0, 0x1b2432, 0.75);
+    const hemi = new THREE.HemisphereLight(0xcbe2f0, 0x1b2432, 0.82);
     scene.add(hemi);
-    const dir = new THREE.DirectionalLight(0xfff4d6, 1.25);
+    const dir = new THREE.DirectionalLight(0xfff4d6, 1.35);
     dir.position.set(8, 14, 10);
     dir.castShadow = false;
     scene.add(dir);
-    const rim = new THREE.DirectionalLight(0x7ee0b1, 0.35);
+    const rim = new THREE.DirectionalLight(0x8ecfb6, 0.42);
     rim.position.set(-8, 6, -8);
     scene.add(rim);
 
@@ -181,6 +182,7 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     const mesh = category === "office"
       ? buildObjectMesh(ws, size, seed, custom)
       : buildCategoryMesh(category, size, seed, custom);
+    enhanceBuildingShine(mesh);
     mesh.scale.multiplyScalar(SIZE_SCALE[size]);
     ctx.scene.add(mesh);
     groupRef.current = mesh;

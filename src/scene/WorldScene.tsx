@@ -26,6 +26,7 @@ import { createSkyDome, createCloudsGroup, createGrassTexture, buildPedestrian }
 import { attachBuildingSignAndLabel } from "./buildingSign";
 import { buildPlayerCar, type PlayerCarRig } from "./playerCar";
 import { CarFx } from "./carEffects";
+import { enhanceBuildingShine } from "./customDecor";
 import type { BuiltTask, Size, Workspace } from "../types";
 
 function buildSectionPads(blocks: { bx: number; bz: number }[], built: BuiltTask[]): THREE.Group {
@@ -117,6 +118,7 @@ function buildMeshForTask(b: BuiltTask, ws: Workspace, showLabels: boolean): THR
   const g = (b.category && b.category !== "office")
     ? buildCategoryMesh(b.category, b.size, b.seed, b.custom)
     : buildObjectMesh(ws, b.size, b.seed, b.custom);
+  enhanceBuildingShine(g);
   attachBuildingSignAndLabel(g, b.text, b.category || "office", b.custom?.accentColor, showLabels);
   return g;
 }
@@ -413,12 +415,12 @@ export default function WorldScene({
     const wrap = canvas.parentElement!;
     renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
     renderer.shadowMap.enabled = !isSmallScreen;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.14;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bc6e0);
@@ -438,10 +440,10 @@ export default function WorldScene({
     const camera = new THREE.PerspectiveCamera(46, wrap.clientWidth / wrap.clientHeight, 0.1, 450);
     const ctrls = { theta: Math.PI * 0.25, phi: Math.PI * 0.32, dist: 42, target: new THREE.Vector3(0, 1.2, 0) };
 
-    const hemiLight = new THREE.HemisphereLight(0xd9edff, 0x4c4033, 0.82);
+    const hemiLight = new THREE.HemisphereLight(0xd9edff, 0x4c4033, 0.78);
     scene.add(hemiLight);
     const ambLight = new THREE.AmbientLight(0x8fa3b8, 0.28); scene.add(ambLight);
-    const dirLight = new THREE.DirectionalLight(0xfff4df, 1.38);
+    const dirLight = new THREE.DirectionalLight(0xfff4df, 1.3);
     dirLight.position.set(28, 36, 22);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(2048, 2048);
@@ -453,7 +455,7 @@ export default function WorldScene({
     scene.add(dirLight);
 
     // Subtle warm bounce/rim fill light from opposite horizon so shaded sides look natural
-    const fillLight = new THREE.DirectionalLight(0xaad0f5, 0.32);
+    const fillLight = new THREE.DirectionalLight(0xaad0f5, 0.34);
     fillLight.position.set(-24, 16, -20);
     scene.add(fillLight);
 

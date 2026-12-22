@@ -1,6 +1,31 @@
 import * as THREE from "three";
 import type { BuildingCustom } from "../types";
 
+export function enhanceBuildingShine(root: THREE.Object3D) {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !object.material) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    const enhanced = materials.map((material) => {
+      if (!(material instanceof THREE.MeshStandardMaterial) || material instanceof THREE.MeshPhysicalMaterial) {
+        if (material instanceof THREE.MeshPhysicalMaterial) {
+          material.clearcoat = Math.max(material.clearcoat, 0.2);
+          material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.24);
+          material.roughness = Math.max(material.roughness, 0.42);
+        }
+        return material;
+      }
+      const physical = new THREE.MeshPhysicalMaterial();
+      physical.copy(material);
+      physical.roughness = Math.max(physical.roughness * 0.88, 0.42);
+      physical.metalness = Math.min(0.65, physical.metalness + 0.06);
+      physical.clearcoat = 0.18;
+      physical.clearcoatRoughness = 0.28;
+      return physical;
+    });
+    object.material = Array.isArray(object.material) ? enhanced : enhanced[0];
+  });
+}
+
 export interface DecorBounds {
   footW: number;
   footD: number;

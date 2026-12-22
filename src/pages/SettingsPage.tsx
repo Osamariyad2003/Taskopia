@@ -60,8 +60,13 @@ export default function SettingsPage() {
     <div className="settings-page">
       <div className="settings-header">
         <div>
+          <span className="settings-eyebrow">Workspace</span>
           <h1>Settings</h1>
           <p className="settings-sub">Preferences and workspace</p>
+        </div>
+        <div className="settings-header-stats" aria-label="Workspace summary">
+          <span><strong>{state.cities.length}</strong> Cities</span>
+          <span><strong>{getWorkspace(state.workspace)?.role || "Custom"}</strong> Theme</span>
         </div>
       </div>
 
@@ -245,7 +250,7 @@ export default function SettingsPage() {
               <h3>Car View</h3>
               <p className="section-desc">Tune your city vehicle.</p>
             </div>
-            <span className="settings-status-pill">City view</span>
+            <span className="settings-status-pill"><span className="status-dot" /> City view</span>
           </div>
           <button type="button" className="car-settings-card" onClick={() => setCarCustomizerOpen(true)}>
             <span className="car-settings-mini" style={{ "--car-preview-color": state.settings.carColor } as React.CSSProperties}>

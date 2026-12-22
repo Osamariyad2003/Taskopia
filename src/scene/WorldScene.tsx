@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useCallback, useMemo } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useStore } from "../store";
 import { SIZE_SCALE } from "../constants";
 import { getWorkspace, getSeason, clamp } from "../utils";
@@ -417,11 +418,14 @@ export default function WorldScene({
     renderer.shadowMap.needsUpdate = true;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.18;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bc6e0);
     scene.fog = new THREE.FogExp2(0xc8dde7, 0.0052);
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmremGenerator.dispose();
 
     const sky = createSkyDome();
     scene.add(sky.mesh);
@@ -434,10 +438,10 @@ export default function WorldScene({
     const camera = new THREE.PerspectiveCamera(46, wrap.clientWidth / wrap.clientHeight, 0.1, 450);
     const ctrls = { theta: Math.PI * 0.25, phi: Math.PI * 0.32, dist: 42, target: new THREE.Vector3(0, 1.2, 0) };
 
-    const hemiLight = new THREE.HemisphereLight(0xd9edff, 0x4c4033, 0.72);
+    const hemiLight = new THREE.HemisphereLight(0xd9edff, 0x4c4033, 0.82);
     scene.add(hemiLight);
     const ambLight = new THREE.AmbientLight(0x8fa3b8, 0.28); scene.add(ambLight);
-    const dirLight = new THREE.DirectionalLight(0xfff0d4, 1.25);
+    const dirLight = new THREE.DirectionalLight(0xfff4df, 1.38);
     dirLight.position.set(28, 36, 22);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(2048, 2048);

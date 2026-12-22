@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useStore } from "../store";
 import { getWorkspace } from "../utils";
 import { SIZE_SCALE } from "../constants";
@@ -42,9 +43,12 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.16;
 
     const scene = new THREE.Scene();
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmremGenerator.dispose();
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
 
     const hemi = new THREE.HemisphereLight(0xcbe2f0, 0x1b2432, 0.75);

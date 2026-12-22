@@ -5,15 +5,19 @@ import { applyBuildingCustom } from "./customDecor";
 
 function box(w: number, h: number, d: number, color: number | THREE.Color, opts: any = {}) {
   const g = new THREE.BoxGeometry(w, h, d);
-  const m = new THREE.MeshStandardMaterial({
-    color, roughness: opts.rough ?? 0.65, metalness: opts.metal ?? 0.08,
+  const m = new THREE.MeshPhysicalMaterial({
+    color, roughness: opts.rough ?? 0.55, metalness: opts.metal ?? 0.12,
+    clearcoat: opts.clearcoat ?? 0.16, clearcoatRoughness: opts.clearcoatRoughness ?? 0.22,
     emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissiveI ?? 0,
   });
   const x = new THREE.Mesh(g, m); x.castShadow = true; x.receiveShadow = true; return x;
 }
 function cyl(rT: number, rB: number, h: number, seg: number, color: number | THREE.Color, opts: any = {}) {
   const g = new THREE.CylinderGeometry(rT, rB, h, seg);
-  const m = new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.65, metalness: opts.metal ?? 0.1 });
+  const m = new THREE.MeshPhysicalMaterial({
+    color, roughness: opts.rough ?? 0.55, metalness: opts.metal ?? 0.14,
+    clearcoat: opts.clearcoat ?? 0.16, clearcoatRoughness: opts.clearcoatRoughness ?? 0.22,
+  });
   const x = new THREE.Mesh(g, m); x.castShadow = true; x.receiveShadow = true; return x;
 }
 function cone(r: number, h: number, seg: number, color: number | THREE.Color) {
@@ -23,7 +27,11 @@ function cone(r: number, h: number, seg: number, color: number | THREE.Color) {
 }
 function sphere(r: number, color: number | THREE.Color, opts: any = {}) {
   const g = new THREE.SphereGeometry(r, 16, 12);
-  const m = new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.55, metalness: opts.metal ?? 0, emissive: opts.emissive ?? 0, emissiveIntensity: opts.emissiveI ?? 0 });
+  const m = new THREE.MeshPhysicalMaterial({
+    color, roughness: opts.rough ?? 0.45, metalness: opts.metal ?? 0.12,
+    clearcoat: opts.clearcoat ?? 0.22, clearcoatRoughness: opts.clearcoatRoughness ?? 0.18,
+    emissive: opts.emissive ?? 0, emissiveIntensity: opts.emissiveI ?? 0,
+  });
   const x = new THREE.Mesh(g, m); x.castShadow = true; return x;
 }
 

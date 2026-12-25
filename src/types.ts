@@ -39,6 +39,7 @@ export interface TodoItem {
   dueDate?: string;
   tags?: string[];
   subtasks?: SubtaskItem[];
+  notionId?: string;
   status: TodoStatus;
   priority: TodoPriority;
   size: Size;

@@ -76,6 +76,32 @@ function makeRichText(text: string): NotionRichText[] {
   return text ? [{ plain_text: text }] : [];
 }
 
+function collectRecapItems(blocks: NotionBlock[]): Array<{ id: string; text: string; month: string; week: string }> {
+  const items: Array<{ id: string; text: string; month: string; week: string }> = [];
+  let month = "Monthly Recap";
+  let week = "Weekly Recap";
+  const monthNames = /(month|january|february|march|april|may|june|july|august|september|october|november|december)/i;
+  const weekNames = /^(week\b|w(?:eek)?[\s_-]*\d|\bweek\s+\d)/i;
+
+  const walk = (nodes: NotionBlock[]) => {
+    for (const block of nodes) {
+      const text = plainTextOf(block.richText).trim();
+      if (block.type === "heading_1" || block.type === "heading_2" || block.type === "heading_3") {
+        if (text && block.type === "heading_1" && monthNames.test(text)) month = text;
+        else if (text && weekNames.test(text)) week = text;
+        else if (text && block.type === "heading_1") month = text;
+        else if (text && block.type === "heading_2") week = text;
+      } else if (["to_do", "bulleted_list_item", "numbered_list_item"].includes(block.type) && text) {
+        items.push({ id: block.id, text, month, week });
+      }
+      if (block.children?.length) walk(block.children);
+    }
+  };
+
+  walk(blocks);
+  return items;
+}
+
 function createLocalBlock(type: string, initialText = ""): NotionBlock {
   const id = `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const base: NotionBlock = {
@@ -1287,6 +1313,39 @@ export default function NotionPageView() {
     toast(`Built 3D ${CATEGORY_INFO[category]?.label || "landmark"} for "${text.slice(0, 40)}"`, "ok");
   }
 
+  function handleCreateRecapTasks() {
+    if (!page) return;
+    const recapItems = collectRecapItems(page.blocks || []);
+    if (recapItems.length === 0) {
+      toast("No checklist or timeline items found in this page", "warn");
+      return;
+    }
+
+    const linkedIds = new Set([
+      ...state.todos.map((todo) => todo.notionId).filter((id): id is string => Boolean(id)),
+      ...state.built.map((built) => built.notionId).filter((id): id is string => Boolean(id)),
+    ]);
+    const newItems = recapItems.filter((item) => !linkedIds.has(item.id));
+    if (newItems.length === 0) {
+      toast("This recap is already linked to tasks", "ok");
+      return;
+    }
+
+    for (const item of newItems) {
+      dispatch({
+        type: "ADD_TODO",
+        text: item.text,
+        size: "small",
+        category: inferredSpec?.category || "office",
+        priority: "medium",
+        notes: `${item.month} · ${item.week}`,
+        tags: ["weekly-recap", "monthly-recap", `month:${item.month}`, `week:${item.week}`],
+        notionId: item.id,
+      });
+    }
+    toast(`Created ${newItems.length} recap ${newItems.length === 1 ? "task" : "tasks"}`, "ok");
+  }
+
   async function handleOpenSubpage(targetId: string) {
     const existing = state.notionPages.find((p) => p.id === targetId);
     if (existing) {
@@ -1373,6 +1432,14 @@ export default function NotionPageView() {
         </div>
 
         <div className="npage-actions">
+          <button
+            type="button"
+            className="ghost npage-btn"
+            onClick={handleCreateRecapTasks}
+            title="Convert month and week recap items into tasks"
+          >
+            <span>+ Month & Week Tasks</span>
+          </button>
           {linkedBuilding && (
             <button
               type="button"

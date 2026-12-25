@@ -28,7 +28,7 @@ type Action =
   | { type: "UPDATE_TASK"; id: string; patch: { text?: string; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[]; priority?: TodoPriority; size?: Size; category?: BuildCategory; custom?: BuildingCustom } }
   | { type: "RELOCATE_TASK"; id: string; x: number; z: number }
   | { type: "REMOVE_TASK"; id: string }
-  | { type: "ADD_TODO"; text: string; size: Size; category: BuildCategory; priority?: TodoPriority; custom?: BuildingCustom; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[] }
+  | { type: "ADD_TODO"; text: string; size: Size; category: BuildCategory; priority?: TodoPriority; custom?: BuildingCustom; notes?: string; dueDate?: string; tags?: string[]; subtasks?: SubtaskItem[]; notionId?: string }
   | { type: "UPDATE_TODO"; id: string; patch: Partial<Pick<TodoItem, "text" | "status" | "priority" | "size" | "category" | "custom" | "notes" | "dueDate" | "tags" | "subtasks">> }
   | { type: "DELETE_TODO"; id: string }
   | { type: "COMPLETE_TODO"; id: string }
@@ -374,6 +374,7 @@ function reducer(state: AppState, action: Action): AppState {
       const todo: TodoItem = {
         id: "todo_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
         text: action.text.trim().slice(0, 100),
+        notionId: action.notionId,
         status: "todo",
         priority: action.priority || "medium",
         size: action.size,
@@ -416,6 +417,8 @@ function reducer(state: AppState, action: Action): AppState {
         tags: todo.tags,
         subtasks: todo.subtasks,
         priority: todo.priority,
+        notionId: todo.notionId,
+        source: todo.notionId ? "notion" : "manual",
       });
       const withBuild = appendBuilt(state, entry);
       const status: TodoStatus = "done";

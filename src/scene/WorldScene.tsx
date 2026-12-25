@@ -167,6 +167,7 @@ export interface SceneAPI {
   stepHuman: (forward: number, strafe: number) => void;
   moveHuman: (dx: number, dz: number) => void;
   enterCarView: (startX?: number, startZ?: number, colorHex?: string) => void;
+  focusCarOnBuilding: (x: number, z: number) => void;
   exitCarView: () => void;
   setCarControl: (ctrl: Partial<CarControlInput>) => void;
   setCarCameraMode: (mode: "chase" | "hood") => void;
@@ -746,6 +747,24 @@ export default function WorldScene({
       onCarTelemetryRef.current?.({ speedKmh: 0, gear: "P", camMode: "chase" });
     };
 
+    const focusCarOnBuilding = (x: number, z: number) => {
+      const c = carRef.current;
+      if (!c.active || !c.rig) return;
+      const spawn = findClearCarSpawn(x + 9, z + 9);
+      c.pos.set(spawn.x, 0, spawn.z);
+      c.yaw = Math.atan2(x - spawn.x, z - spawn.z);
+      c.speed = 0;
+      c.vx = 0;
+      c.vz = 0;
+      c.steerAngle = 0;
+      c.rig.root.position.copy(c.pos);
+      c.rig.root.rotation.y = c.yaw;
+      c.camPos.set(spawn.x - Math.sin(c.yaw) * 9, 4.1, spawn.z - Math.cos(c.yaw) * 9);
+      c.camLook.set(x, 1.3, z);
+      apiRef.current!.camera.position.copy(c.camPos);
+      apiRef.current!.camera.lookAt(c.camLook);
+    };
+
     const exitCarView = () => {
       const c = carRef.current;
       if (!c.active) return;
@@ -899,7 +918,7 @@ export default function WorldScene({
       return false;
     };
 
-    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, resetCamera, zoomCamera, enterHumanView, exitHumanView, stepHuman, moveHuman, enterCarView, exitCarView, setCarControl, setCarCameraMode, setCarColor, setLabelsVisible, getHumanPos, placeAtNearest };
+    const api: SceneAPI = { worldGroup, scene, camera, renderer, ctrls, groundMesh, dirLight, hemiLight, particlesGroup, cityGroup, plotMarkersGroup, enterPlacementMode, exitPlacementMode, setAutoRotate, resetCamera, zoomCamera, enterHumanView, exitHumanView, stepHuman, moveHuman, enterCarView, focusCarOnBuilding, exitCarView, setCarControl, setCarCameraMode, setCarColor, setLabelsVisible, getHumanPos, placeAtNearest };
     apiRef.current = api;
 
     applyCam(api);

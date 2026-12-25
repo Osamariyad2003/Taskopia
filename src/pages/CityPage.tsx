@@ -39,6 +39,8 @@ export default function CityPage() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [humanView, setHumanView] = useState(false);
   const [carView, setCarView] = useState(false);
+  const [recapJourneyIndex, setRecapJourneyIndex] = useState<number | null>(null);
+  const [recapJourneyMode, setRecapJourneyMode] = useState<"month" | "week">("week");
   const [carColorIdx, setCarColorIdx] = useState(() =>
     Math.max(0, CAR_COLORS.findIndex((color) => color.hex.toLowerCase() === String(state.settings.carColor || "").toLowerCase()))
   );
@@ -121,6 +123,7 @@ export default function CityPage() {
         if (carView) {
           sceneApi.current?.exitCarView();
           setCarView(false);
+          setRecapJourneyIndex(null);
         }
         if (humanView) {
           sceneApi.current?.exitHumanView();
@@ -178,6 +181,20 @@ export default function CityPage() {
   const ws = getWorkspace(state.workspace);
   const activeCity = getActiveCity(state);
   const orderedBuilt = [...state.built].reverse();
+  const recapTasks = [...orderedBuilt]
+    .filter((task) => task.tags?.includes("weekly-recap"))
+    .sort((a, b) => a.t - b.t);
+  const recapStops = (() => {
+    const seen = new Set<string>();
+    return recapTasks.filter((task) => {
+      const key = recapJourneyMode === "month"
+        ? task.tags?.find((tag) => tag.startsWith("month:")) || task.notes || "Monthly Recap"
+        : task.tags?.find((tag) => tag.startsWith("week:")) || task.notes || "Weekly Recap";
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
   const selectedIdx = selectedId ? orderedBuilt.findIndex((b) => b.id === selectedId) : -1;
   const selectedTask = selectedIdx >= 0 ? orderedBuilt[selectedIdx] : null;
   const selectedSection = selectedTask ? getSectionForCategory(selectedTask.category || "office") : null;
@@ -236,6 +253,7 @@ export default function CityPage() {
     if (carView && startX === undefined) {
       api.exitCarView();
       setCarView(false);
+      setRecapJourneyIndex(null);
       return;
     }
     if (humanView) {
@@ -255,6 +273,61 @@ export default function CityPage() {
   function toggleCarCamera() {
     const nextMode = carTelemetry.camMode === "chase" ? "hood" : "chase";
     sceneApi.current?.setCarCameraMode(nextMode);
+  }
+
+  function startRecapJourney(mode: "month" | "week") {
+    setRecapJourneyMode(mode);
+    const seen = new Set<string>();
+    const stops = recapTasks.filter((task) => {
+      const key = mode === "month"
+        ? task.tags?.find((tag) => tag.startsWith("month:")) || task.notes || "Monthly Recap"
+        : task.tags?.find((tag) => tag.startsWith("week:")) || task.notes || "Weekly Recap";
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (stops.length === 0) return;
+    const first = stops[0];
+    setRecapJourneyIndex(0);
+    setSelectedId(first.id);
+    toggleCarView(first.x, first.z);
+  }
+
+  function switchRecapTimeline(mode: "month" | "week") {
+    setRecapJourneyMode(mode);
+    setRecapJourneyIndex(null);
+  }
+
+  function selectRecapStop(index: number) {
+    const stops = (() => {
+      const seen = new Set<string>();
+      return recapTasks.filter((task) => {
+        const key = recapJourneyMode === "month"
+          ? task.tags?.find((tag) => tag.startsWith("month:")) || task.notes || "Monthly Recap"
+          : task.tags?.find((tag) => tag.startsWith("week:")) || task.notes || "Weekly Recap";
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    })();
+    const stop = stops[index];
+    if (!stop) return;
+    setRecapJourneyIndex(index);
+    setSelectedId(stop.id);
+    if (carView) {
+      sceneApi.current?.focusCarOnBuilding(stop.x, stop.z);
+    } else if (sceneApi.current) {
+      panCameraTo(sceneApi.current, stop.x, stop.z, state.settings.reducedMotion);
+    }
+  }
+
+  function stepRecapJourney(delta: -1 | 1) {
+    if (recapJourneyIndex === null || recapStops.length === 0) return;
+    const nextIndex = (recapJourneyIndex + delta + recapStops.length) % recapStops.length;
+    const nextTask = recapStops[nextIndex];
+    setRecapJourneyIndex(nextIndex);
+    setSelectedId(nextTask.id);
+    sceneApi.current?.focusCarOnBuilding(nextTask.x, nextTask.z);
   }
 
   function toggleLabels() {
@@ -700,6 +773,50 @@ export default function CityPage() {
 
             {!isVisiting && !selectedTask && !relocatingTask && !humanView && !carView && (
               <div className="forest-bottom-dock">
+                {recapTasks.length > 0 && (
+                  <div className="recap-timeline compact" aria-label="Recap timeline">
+                    <div className="recap-timeline-tabs">
+                      <button
+                        type="button"
+                        className={recapJourneyMode === "month" ? "active" : ""}
+                        onClick={() => switchRecapTimeline("month")}
+                      >
+                        Month
+                      </button>
+                      <button
+                        type="button"
+                        className={recapJourneyMode === "week" ? "active" : ""}
+                        onClick={() => switchRecapTimeline("week")}
+                      >
+                        Week
+                      </button>
+                    </div>
+                    <div className="recap-timeline-track">
+                      {recapStops.map((stop, index) => (
+                        <button
+                          type="button"
+                          key={`${recapJourneyMode}-${stop.id}`}
+                          className={`recap-timeline-stop${recapJourneyIndex === index ? " active" : ""}`}
+                          onClick={() => selectRecapStop(index)}
+                        >
+                          <span className="recap-timeline-dot" />
+                          <span className="recap-timeline-label">
+                            {recapJourneyMode === "month"
+                              ? (stop.tags?.find((tag) => tag.startsWith("month:")) || "Month").replace(/^month:/, "")
+                              : (stop.tags?.find((tag) => tag.startsWith("week:")) || "Week").replace(/^week:/, "")}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="recap-timeline-drive"
+                      onClick={() => startRecapJourney(recapJourneyMode)}
+                    >
+                      🚗 Drive
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="forest-plant-btn"
@@ -831,6 +948,50 @@ export default function CityPage() {
         ) : !carView ? (
           <div className="city-bottom-overlay">
             <div className="city-bottom-left">
+              {recapTasks.length > 0 && !humanView && (
+                <div className="recap-timeline" aria-label="Recap timeline">
+                  <div className="recap-timeline-tabs">
+                    <button
+                      type="button"
+                      className={recapJourneyMode === "month" ? "active" : ""}
+                      onClick={() => switchRecapTimeline("month")}
+                    >
+                      🗓️ Month
+                    </button>
+                    <button
+                      type="button"
+                      className={recapJourneyMode === "week" ? "active" : ""}
+                      onClick={() => switchRecapTimeline("week")}
+                    >
+                      📅 Week
+                    </button>
+                  </div>
+                  <div className="recap-timeline-track">
+                    {recapStops.map((stop, index) => (
+                      <button
+                        type="button"
+                        key={`${recapJourneyMode}-${stop.id}`}
+                        className={`recap-timeline-stop${recapJourneyIndex === index ? " active" : ""}`}
+                        onClick={() => selectRecapStop(index)}
+                      >
+                        <span className="recap-timeline-dot" />
+                        <span className="recap-timeline-label">
+                          {recapJourneyMode === "month"
+                            ? (stop.tags?.find((tag) => tag.startsWith("month:")) || "Month").replace(/^month:/, "")
+                            : (stop.tags?.find((tag) => tag.startsWith("week:")) || "Week").replace(/^week:/, "")}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="recap-timeline-drive"
+                    onClick={() => startRecapJourney(recapJourneyMode)}
+                  >
+                    🚗 Drive timeline
+                  </button>
+                </div>
+              )}
               {humanView && (
                 <HumanViewControls
                   cameraMode={state.settings.humanCamera}
@@ -895,6 +1056,32 @@ export default function CityPage() {
         {/* Interactive Car Driving HUD (works on both Desktop & Mobile/Phone View) */}
         {carView && (
           <div className="car-hud">
+            {recapJourneyIndex !== null && recapStops[recapJourneyIndex] && (
+              <div className="recap-journey glass">
+                <button
+                  type="button"
+                  className="car-mini-btn"
+                  onClick={() => stepRecapJourney(-1)}
+                  title="Previous recap stop"
+                >
+                  ‹
+                </button>
+                <div className="recap-journey-copy">
+                  <span>
+                    {recapJourneyMode === "month" ? "Month" : "Week"} {recapJourneyIndex + 1} / {recapStops.length}
+                  </span>
+                  <strong>{recapStops[recapJourneyIndex].notes || recapStops[recapJourneyIndex].text}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="car-mini-btn"
+                  onClick={() => stepRecapJourney(1)}
+                  title="Next recap stop"
+                >
+                  ›
+                </button>
+              </div>
+            )}
             <div className="car-hud-top glass">
               <div className="car-telemetry-pill">
                 <span className="car-gear">{carTelemetry.gear}</span>

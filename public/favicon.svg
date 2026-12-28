@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <!-- Main tall building -->
+  <rect x="16" y="8" width="16" height="36" rx="2" fill="#10B981"/>
+  <!-- Windows on main building -->
+  <rect x="19" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <rect x="25" y="12" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <rect x="19" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <rect x="25" y="19" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <rect x="19" y="26" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <rect x="25" y="26" width="4" height="4" rx="0.5" fill="#D1FAE5"/>
+  <!-- Door -->
+  <rect x="21" y="35" width="6" height="9" rx="1" fill="#065F46"/>
+  <!-- Left shorter building -->
+  <rect x="4" y="22" width="12" height="22" rx="2" fill="#059669"/>
+  <rect x="6" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="10.5" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="6" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="10.5" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <!-- Right medium building -->
+  <rect x="32" y="16" width="12" height="28" rx="2" fill="#059669"/>
+  <rect x="34" y="19" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="38.5" y="19" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="34" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="38.5" y="25" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="34" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <rect x="38.5" y="31" width="3.5" height="3.5" rx="0.5" fill="#D1FAE5"/>
+  <!-- Antenna on main building -->
+  <rect x="23" y="2" width="2" height="6" rx="1" fill="#10B981"/>
+  <circle cx="24" cy="2" r="1.5" fill="#34D399"/>
+  <!-- Ground -->
+  <rect x="0" y="44" width="48" height="4" rx="2" fill="#065F46"/>
+</svg>

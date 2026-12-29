@@ -1,4 +1,4 @@
-import { createContext, useContext, useReducer, useEffect, useCallback, type ReactNode } from "react";
+import { createContext, useContext, useReducer, useEffect, useCallback, useRef, useState, type ReactNode } from "react";
 import type {
   AppState,
   BuiltTask,
@@ -13,9 +13,10 @@ import type {
   BuildingBlueprint,
   NotionPageItem,
 } from "./types";
-import { STORAGE_KEY, SCHEMA_VERSION, SIZE_SCORE, SIZE_CO2 } from "./constants";
+import { SIZE_SCORE, SIZE_CO2 } from "./constants";
 import { defaultState, getLevel, getSeason, getWorkspace, rand } from "./utils";
 import { getSectionPlotPosition, resolveCityCollisions } from "./scene/cityGrid";
+import { isPersistedAppState, readPersistedState, STATE_SYNC_KEY, writePersistedState } from "./persistence";
 
 type Action =
   | { type: "LOAD"; state: AppState }
@@ -530,75 +531,132 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-interface StoreContextValue {
-  state: AppState;
-  dispatch: React.Dispatch<Action>;
-}
-
-const StoreContext = createContext<StoreContextValue | null>(null);
+const StoreStateContext = createContext<AppState | null>(null);
+const StoreDispatchContext = createContext<React.Dispatch<Action> | null>(null);
+const StoreHydratedContext = createContext<boolean | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, null, () => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.schema_version === SCHEMA_VERSION) {
-          return hydrateMultiCity(parsed);
-        }
-      }
-    } catch { /* ignore */ }
-    return defaultState();
-  });
+  const [state, dispatch] = useReducer(reducer, null, () => defaultState());
+  const [isHydrated, setIsHydrated] = useState(false);
+  const remoteUpdateRef = useRef(false);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
-    const write = () => {
+    let cancelled = false;
+    readPersistedState().then((savedState) => {
+      if (cancelled) return;
+      if (savedState) {
+        remoteUpdateRef.current = true;
+        dispatch({ type: "LOAD", state: savedState });
+      }
+      setIsHydrated(true);
+    }).catch((error: unknown) => {
+      console.error("Taskopia could not restore the saved workspace.", error);
+      if (!cancelled) setIsHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel !== "undefined") {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastActiveAt: Date.now() }));
-      } catch {
-        // localStorage quota or privacy mode; keep the in-memory state intact.
+        channelRef.current = new BroadcastChannel("taskopia-application-state");
+      } catch (error) {
+        console.warn("Taskopia could not start cross-tab state synchronization.", error);
+      }
+    }
+
+    const receiveState = (incoming: unknown) => {
+      if (isPersistedAppState(incoming)) {
+        remoteUpdateRef.current = true;
+        dispatch({ type: "LOAD", state: incoming });
       }
     };
-    const timer = window.setTimeout(write, 250);
-    const handlePageHide = () => write();
+    if (channelRef.current) {
+      channelRef.current.onmessage = (event: MessageEvent<unknown>) => receiveState(event.data);
+    }
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== STATE_SYNC_KEY) return;
+      readPersistedState().then(receiveState).catch((error: unknown) => {
+        console.error("Taskopia could not reload a save from another tab.", error);
+      });
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      channelRef.current?.close();
+      channelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (remoteUpdateRef.current) {
+      remoteUpdateRef.current = false;
+      return;
+    }
+
+    const persistedState = { ...state, lastActiveAt: Date.now() };
+    const persist = () => {
+      writeQueueRef.current = writeQueueRef.current
+        .then(() => writePersistedState(persistedState))
+        .then(() => {
+          if (channelRef.current) {
+            channelRef.current.postMessage(persistedState);
+          } else {
+            localStorage.setItem(STATE_SYNC_KEY, String(Date.now()));
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("Taskopia could not save the current workspace.", error);
+        });
+    };
+
+    const timer = window.setTimeout(persist, 250);
+    const handlePageHide = () => {
+      window.clearTimeout(timer);
+      persist();
+    };
     window.addEventListener("pagehide", handlePageHide);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [state]);
-
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
-      try {
-        const incoming = JSON.parse(event.newValue);
-        if (incoming?.schema_version === SCHEMA_VERSION) {
-          dispatch({ type: "LOAD", state: incoming });
-        }
-      } catch {
-        // Ignore malformed writes from another tab.
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  }, [isHydrated, state]);
 
   return (
-    <StoreContext.Provider value={{ state, dispatch }}>
-      {children}
-    </StoreContext.Provider>
+    <StoreStateContext.Provider value={state}>
+      <StoreDispatchContext.Provider value={dispatch}>
+        <StoreHydratedContext.Provider value={isHydrated}>
+          {children}
+        </StoreHydratedContext.Provider>
+      </StoreDispatchContext.Provider>
+    </StoreStateContext.Provider>
   );
 }
 
 export function useStore() {
-  const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error("useStore must be inside StoreProvider");
-  return ctx;
+  const state = useContext(StoreStateContext);
+  const dispatch = useContext(StoreDispatchContext);
+  const isHydrated = useContext(StoreHydratedContext);
+  if (!state || !dispatch || isHydrated === null) {
+    throw new Error("useStore must be inside StoreProvider");
+  }
+  return { state, dispatch, isHydrated };
+}
+
+export function useStoreDispatch() {
+  const dispatch = useContext(StoreDispatchContext);
+  if (!dispatch) throw new Error("useStoreDispatch must be inside StoreProvider");
+  return dispatch;
 }
 
 export function useBuildTask() {
-  const { dispatch } = useStore();
+  const dispatch = useStoreDispatch();
   return useCallback(
     (
       text: string,

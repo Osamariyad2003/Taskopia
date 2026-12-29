@@ -1131,7 +1131,7 @@ export default function WorldScene({
     function loop() {
       const now = performance.now();
       if (document.hidden) {
-        animRef.current = requestAnimationFrame(loop);
+        animRef.current = 0;
         lastRef.current = now;
         return;
       }
@@ -1502,11 +1502,23 @@ export default function WorldScene({
       api.renderer.render(api.scene, api.camera);
       animRef.current = requestAnimationFrame(loop);
     }
-    animRef.current = requestAnimationFrame(loop);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(animRef.current);
+        animRef.current = 0;
+        return;
+      }
+      lastRef.current = performance.now();
+      lastRenderRef.current = 0;
+      if (!animRef.current) animRef.current = requestAnimationFrame(loop);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (!document.hidden) animRef.current = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(animRef.current);
       if (initialBuildFrame) cancelAnimationFrame(initialBuildFrame);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       ro?.disconnect();
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onDown);

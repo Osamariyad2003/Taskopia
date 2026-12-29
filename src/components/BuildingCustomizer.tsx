@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useStore } from "../store";
+import { useStoreDispatch } from "../store";
 import { useToast } from "../ToastContext";
 import { SIZES, CATEGORIES, BUILDING_PRESETS, COLOR_SWATCHES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
@@ -57,7 +57,7 @@ export default function BuildingCustomizer({
   onApply,
   onClose,
 }: Props) {
-  const { dispatch } = useStore();
+  const dispatch = useStoreDispatch();
   const toast = useToast();
 
   const [text, setText] = useState(initialText);

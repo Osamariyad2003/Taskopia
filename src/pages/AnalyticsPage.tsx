@@ -37,12 +37,17 @@ export default function AnalyticsPage() {
     const sizeCount: Record<Size, number> = { small: 0, medium: 0, large: 0, epic: 0 };
     const dayMap = new Map<string, number>();
     const weekMap = new Map<number, number>();
+    const builtDays = new Set<string>();
+    const categoryCounts = new Map<string, number>();
     let streakDays = 0;
 
     for (const b of state.built) {
       sizeCount[b.size]++;
       const day = new Date(b.t).toLocaleDateString("en-US", { weekday: "short" });
       dayMap.set(day, (dayMap.get(day) || 0) + 1);
+      builtDays.add(new Date(b.t).toISOString().slice(0, 10));
+      const category = b.category || "office";
+      categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
       const weekNum = Math.floor((Date.now() - b.t) / (7 * 86400000));
       weekMap.set(weekNum, (weekMap.get(weekNum) || 0) + 1);
     }
@@ -53,14 +58,18 @@ export default function AnalyticsPage() {
     for (let i = 0; i < 365; i++) {
       const checkDate = new Date(today.getTime() - i * 86400000);
       const dateStr = checkDate.toISOString().slice(0, 10);
-      const hasTask = state.built.some(b => new Date(b.t).toISOString().slice(0, 10) === dateStr);
-      if (hasTask) streakDays++;
+      if (builtDays.has(dateStr)) streakDays++;
       else break;
     }
 
-    const focusTotal = state.focusSessions.reduce((s, f) => s + f.duration, 0);
+    let focusTotal = 0;
+    let focusHealthTotal = 0;
+    for (const session of state.focusSessions) {
+      focusTotal += session.duration;
+      focusHealthTotal += session.health;
+    }
     const focusAvgHealth = state.focusSessions.length > 0
-      ? Math.round(state.focusSessions.reduce((s, f) => s + f.health, 0) / state.focusSessions.length) : 0;
+      ? Math.round(focusHealthTotal / state.focusSessions.length) : 0;
 
     const dayOrder = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const dayData = dayOrder.map(d => ({ label: d, value: dayMap.get(d) || 0 }));
@@ -80,7 +89,7 @@ export default function AnalyticsPage() {
 
     const categoryData = CATEGORIES.map((c) => ({
       label: `${CATEGORY_INFO[c].icon} ${CATEGORY_INFO[c].label}`,
-      value: state.built.filter((b) => (b.category || "office") === c).length,
+      value: categoryCounts.get(c) || 0,
     }));
     const maxCat = Math.max(...categoryData.map((d) => d.value), 1);
 

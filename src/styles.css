@@ -1892,6 +1892,24 @@ p { margin: 0; line-height: 1.55; }
 .kanban-cards { display: flex; flex-direction: column; gap: 8px; }
 .kanban-empty { font-size: 13px; color: var(--ink-mute); padding: 14px 4px; text-align: center; }
 
+.tasks-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 8px;
+  color: var(--ink-mute);
+  font-size: 12px;
+}
+.tasks-pagination .ghost {
+  height: 30px;
+  padding: 0 10px;
+}
+.tasks-pagination .ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .kanban-card {
   padding: 13px; border-radius: 12px;
   background: var(--bg-0); border: 1px solid var(--line);

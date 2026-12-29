@@ -1,14 +1,66 @@
-import { useState, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { useToast } from "../ToastContext";
 import { getWorkspace, getActiveCity } from "../utils";
 import { SIZES, CATEGORIES } from "../constants";
 import { CATEGORY_INFO } from "../scene/cityBuilders";
-import BuildingPreview3D from "../components/BuildingPreview3D";
 import BuildingCustomizer from "../components/BuildingCustomizer";
 import NotionTaskDrawer, { type NotionDrawerTarget } from "../components/NotionTaskDrawer";
 import type { BuildCategory, BuildingCustom, BuiltTask, Size, TodoItem, TodoPriority } from "../types";
+
+const BuildingPreview3D = lazy(() => import("../components/BuildingPreview3D"));
+
+function DeferredBuildingPreview(props: {
+  category: BuildCategory;
+  size: Size;
+  custom?: BuildingCustom;
+  seed?: number;
+  height: number;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    let timer = 0;
+    const deferLoad = () => {
+      timer = window.setTimeout(() => setShouldLoad(true), 350);
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      deferLoad();
+      return () => window.clearTimeout(timer);
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        deferLoad();
+      }
+    }, { rootMargin: "100px" });
+    observer.observe(host);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  return (
+    <div ref={hostRef} style={{ height: props.height }}>
+      {shouldLoad ? (
+        <Suspense fallback={<div role="status" style={{ height: props.height, display: "grid", placeItems: "center" }}>Loading 3D preview...</div>}>
+          <BuildingPreview3D {...props} />
+        </Suspense>
+      ) : (
+        <div role="status" style={{ height: props.height, display: "grid", placeItems: "center" }}>Loading 3D preview...</div>
+      )}
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { state, dispatch } = useStore();
@@ -222,7 +274,7 @@ export default function DashboardPage() {
               <Link to="/city" className="do-link">Full 3D Map →</Link>
             </div>
 
-            <BuildingPreview3D
+            <DeferredBuildingPreview
               category={showcaseTask?.category || quickCategory}
               size={showcaseTask?.size || quickSize}
               custom={showcaseTask?.custom || quickCustom}

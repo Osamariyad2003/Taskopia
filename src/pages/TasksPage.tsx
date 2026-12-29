@@ -17,6 +17,45 @@ type FilterCategory = "all" | BuildCategory;
 type ViewMode = "board" | "table";
 
 const SIZE_ORDER: Record<Size, number> = { small: 0, medium: 1, large: 2, epic: 3 };
+const PAGE_SIZE = 50;
+
+function pageSlice<T>(items: T[], page: number): T[] {
+  const lastPage = Math.max(0, Math.ceil(items.length / PAGE_SIZE) - 1);
+  const safePage = Math.min(Math.max(page, 0), lastPage);
+  return items.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+}
+
+function PaginationControls({
+  total,
+  page,
+  label,
+  onPageChange,
+}: {
+  total: number;
+  page: number;
+  label: string;
+  onPageChange: (page: number) => void;
+}) {
+  const pageCount = Math.ceil(total / PAGE_SIZE);
+  if (pageCount <= 1) return null;
+
+  const currentPage = Math.min(Math.max(page, 0), pageCount - 1);
+  const firstItem = currentPage * PAGE_SIZE + 1;
+  const lastItem = Math.min((currentPage + 1) * PAGE_SIZE, total);
+
+  return (
+    <nav className="tasks-pagination" aria-label={`${label} pagination`}>
+      <span aria-live="polite">Showing {firstItem}–{lastItem} of {total}</span>
+      <button type="button" className="ghost" disabled={currentPage === 0} onClick={() => onPageChange(currentPage - 1)}>
+        Previous
+      </button>
+      <span>Page {currentPage + 1} of {pageCount}</span>
+      <button type="button" className="ghost" disabled={currentPage === pageCount - 1} onClick={() => onPageChange(currentPage + 1)}>
+        Next
+      </button>
+    </nav>
+  );
+}
 
 export default function TasksPage() {
   const { state, dispatch } = useStore();
@@ -36,6 +75,10 @@ export default function TasksPage() {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [todoPage, setTodoPage] = useState(0);
+  const [progressPage, setProgressPage] = useState(0);
+  const [builtPage, setBuiltPage] = useState(0);
+  const [mobileTodoPage, setMobileTodoPage] = useState(0);
 
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState("");
@@ -150,10 +193,15 @@ export default function TasksPage() {
 
   const todoCol = filteredTodos.filter((t) => t.status === "todo");
   const progCol = filteredTodos.filter((t) => t.status === "in_progress");
+  const visibleTodos = pageSlice(todoCol, todoPage);
+  const visibleProgress = pageSlice(progCol, progressPage);
+  const visibleBuilt = pageSlice(filteredBuilt, builtPage);
 
   if (isPhoneView) {
     const showTodos = mobileTab === "todo" ? todoCol : mobileTab === "in_progress" ? progCol : mobileTab === "all" ? filteredTodos : [];
     const showBuilt = mobileTab === "done" || mobileTab === "all" ? filteredBuilt : [];
+    const visibleMobileTodos = pageSlice(showTodos, mobileTodoPage);
+    const visibleMobileBuilt = pageSlice(showBuilt, builtPage);
 
     return (
       <div className="nm-tasks-page">
@@ -266,7 +314,7 @@ export default function TasksPage() {
             </div>
           )}
 
-          {showTodos.map((t) => {
+          {visibleMobileTodos.map((t) => {
             const subDone = (t.subtasks || []).filter((s) => s.done).length;
             const subTotal = (t.subtasks || []).length;
             return (
@@ -319,12 +367,18 @@ export default function TasksPage() {
               </div>
             );
           })}
+          <PaginationControls
+            total={showTodos.length}
+            page={mobileTodoPage}
+            label="Tasks"
+            onPageChange={setMobileTodoPage}
+          />
 
           {mobileTab === "all" && showTodos.length > 0 && showBuilt.length > 0 && (
             <div className="nm-section-sep">Built in 3D City ({showBuilt.length})</div>
           )}
 
-          {showBuilt.map((b) => (
+          {visibleMobileBuilt.map((b) => (
             <div
               key={b.id}
               className="nm-row built"
@@ -353,6 +407,12 @@ export default function TasksPage() {
               </div>
             </div>
           ))}
+          <PaginationControls
+            total={showBuilt.length}
+            page={builtPage}
+            label="Built landmarks"
+            onPageChange={setBuiltPage}
+          />
         </div>
 
         {/* Notion Mobile Floating New Task Button */}
@@ -660,7 +720,7 @@ export default function TasksPage() {
             </div>
             <div className="kanban-cards">
               {todoCol.length === 0 && <div className="kanban-empty">No planned tasks</div>}
-              {todoCol.map((t) => {
+              {visibleTodos.map((t) => {
                 const subDone = (t.subtasks || []).filter((s) => s.done).length;
                 const subTotal = (t.subtasks || []).length;
                 return (
@@ -694,6 +754,7 @@ export default function TasksPage() {
                 );
               })}
             </div>
+            <PaginationControls total={todoCol.length} page={todoPage} label="To Do tasks" onPageChange={setTodoPage} />
           </div>
 
           {/* In Progress Column */}
@@ -705,7 +766,7 @@ export default function TasksPage() {
             </div>
             <div className="kanban-cards">
               {progCol.length === 0 && <div className="kanban-empty">Nothing in progress</div>}
-              {progCol.map((t) => {
+              {visibleProgress.map((t) => {
                 const subDone = (t.subtasks || []).filter((s) => s.done).length;
                 const subTotal = (t.subtasks || []).length;
                 return (
@@ -739,6 +800,7 @@ export default function TasksPage() {
                 );
               })}
             </div>
+            <PaginationControls total={progCol.length} page={progressPage} label="In Progress tasks" onPageChange={setProgressPage} />
           </div>
 
           {/* Built in City Column */}
@@ -750,7 +812,7 @@ export default function TasksPage() {
             </div>
             <div className="kanban-cards">
               {filteredBuilt.length === 0 && <div className="kanban-empty">No built landmarks match filters</div>}
-              {filteredBuilt.map((b) => {
+              {visibleBuilt.map((b) => {
                 const subDone = (b.subtasks || []).filter((s) => s.done).length;
                 const subTotal = (b.subtasks || []).length;
                 return (
@@ -790,6 +852,7 @@ export default function TasksPage() {
                 );
               })}
             </div>
+            <PaginationControls total={filteredBuilt.length} page={builtPage} label="Built landmarks" onPageChange={setBuiltPage} />
           </div>
         </div>
       ) : (
@@ -825,7 +888,7 @@ export default function TasksPage() {
               {filteredBuilt.length === 0 && (
                 <tr><td colSpan={7} className="tasks-empty">No tasks match your filters.</td></tr>
               )}
-              {filteredBuilt.map((b) => (
+              {visibleBuilt.map((b) => (
                 <tr key={b.id} className={selected.has(b.id) ? "selected" : ""}>
                   <td><input type="checkbox" checked={selected.has(b.id)} onChange={() => toggleSelect(b.id)} /></td>
                   <td className="td-name td-name-link" onClick={() => setOpenTask({ kind: "built", id: b.id })}>
@@ -857,6 +920,9 @@ export default function TasksPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {viewMode === "table" && (
+        <PaginationControls total={filteredBuilt.length} page={builtPage} label="Built landmarks" onPageChange={setBuiltPage} />
       )}
 
       {customizeNewOpen && (

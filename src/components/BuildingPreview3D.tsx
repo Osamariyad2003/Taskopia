@@ -109,9 +109,13 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     let lastRender = 0;
     const tick = () => {
       const now = performance.now();
-      if (!visible || document.hidden || now - lastRender < 32) {
-        raf = requestAnimationFrame(tick);
+      if (!visible || document.hidden) {
+        raf = 0;
         last = now;
+        return;
+      }
+      if (now - lastRender < 32) {
+        raf = requestAnimationFrame(tick);
         return;
       }
       lastRender = now;
@@ -127,7 +131,17 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (visible && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    raf = document.hidden ? 0 : requestAnimationFrame(tick);
 
     const onResize = () => {
       const nw = Math.max(200, wrap.clientWidth);
@@ -140,7 +154,16 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     ro?.observe(wrap);
     const visibilityObserver = typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { rootMargin: "100px" })
+      ? new IntersectionObserver(([entry]) => {
+          visible = Boolean(entry?.isIntersecting);
+          if (!visible) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          } else if (!document.hidden && !raf) {
+            last = performance.now();
+            raf = requestAnimationFrame(tick);
+          }
+        }, { rootMargin: "100px" })
       : null;
     visibilityObserver?.observe(wrap);
 
@@ -148,6 +171,7 @@ export default function BuildingPreview3D({ category, size, custom, seed = 42, h
       cancelAnimationFrame(raf);
       ro?.disconnect();
       visibilityObserver?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);

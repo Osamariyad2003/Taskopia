@@ -43,22 +43,34 @@ export default async function handler(req, res) {
 
     if (singleDbId) {
       // Legacy: single database mode
-      const pages = await queryDatabase(singleDbId, token, STATUS_DONE);
+      const pages = await queryDatabase(singleDbId, token, STATUS_DONE, (message) => {
+        warnings.push({ databaseId: singleDbId, message });
+      });
       tasks = pages.map((p) => normalizeTask(p)).filter((t) => t && t.title);
     } else {
       // Full workspace: discover all databases, query each for done tasks
       const databases = await discoverDatabases(token);
       const allPages = [];
-      for (const db of databases) {
+      const results = await mapWithConcurrency(databases, 2, async (db) => {
+        const databaseWarnings = [];
         try {
-          const pages = await queryDatabase(db.id, token, STATUS_DONE);
-          allPages.push(...pages);
-        } catch (err) {
-          warnings.push({
-            databaseId: db.id,
-            message: err instanceof Error ? err.message : String(err),
+          const pages = await queryDatabase(db.id, token, STATUS_DONE, (message) => {
+            databaseWarnings.push({ databaseId: db.id, message });
           });
+          return { pages, warnings: databaseWarnings };
+        } catch (err) {
+          return {
+            pages: [],
+            warnings: [...databaseWarnings, {
+              databaseId: db.id,
+              message: err instanceof Error ? err.message : String(err),
+            }],
+          };
         }
+      });
+      for (const result of results) {
+        allPages.push(...result.pages);
+        warnings.push(...result.warnings);
       }
       tasks = allPages.map((p) => normalizeTask(p)).filter((t) => t && t.title);
     }
@@ -85,6 +97,19 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(502).json({ error: "Sync failed", message: String(err && err.message || err) });
   }
+}
+
+async function mapWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 // ---- Discover all databases the integration has access to ----
@@ -116,12 +141,12 @@ async function discoverDatabases(token) {
 }
 
 // ---- Query a single database for completed tasks ----
-async function queryDatabase(databaseId, token, statusValue) {
+async function queryDatabase(databaseId, token, statusValue, onWarning) {
   let cursor = undefined;
   const all = [];
 
   // Find the status/select property name
-  const statusProp = await findStatusProperty(databaseId, token);
+  const statusProp = await findStatusProperty(databaseId, token, onWarning);
   if (!statusProp) return [];
 
   do {
@@ -158,12 +183,16 @@ async function queryDatabase(databaseId, token, statusValue) {
           },
           body: JSON.stringify(retryBody),
         });
-        if (!retry.ok) return all;
+        if (!retry.ok) {
+          onWarning(`Notion database query ${retry.status}: ${await retry.text()}`);
+          return all;
+        }
         const data = await retry.json();
         all.push(...data.results);
         cursor = data.has_more ? data.next_cursor : null;
         continue;
       }
+      onWarning(`Notion database query ${resp.status}: ${await resp.text()}`);
       return all;
     }
 
@@ -176,7 +205,7 @@ async function queryDatabase(databaseId, token, statusValue) {
 }
 
 // ---- Find the status/select property in a database ----
-async function findStatusProperty(databaseId, token) {
+async function findStatusProperty(databaseId, token, onWarning) {
   const resp = await fetch(`${NOTION_API}/databases/${databaseId}`, {
     headers: {
       "Authorization": `Bearer ${token}`,
@@ -184,7 +213,10 @@ async function findStatusProperty(databaseId, token) {
     },
   });
 
-  if (!resp.ok) return null;
+  if (!resp.ok) {
+    onWarning(`Notion database lookup ${resp.status}: ${await resp.text()}`);
+    return null;
+  }
   const db = await resp.json();
   const props = db.properties || {};
 

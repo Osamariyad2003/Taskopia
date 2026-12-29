@@ -16,11 +16,15 @@ const NotionPageView = lazy(() => import("./pages/NotionPageView"));
 const SocialPage = lazy(() => import("./pages/SocialPage"));
 
 export default function App() {
-  const { state } = useStore();
+  const { state, isHydrated } = useStore();
 
   useEffect(() => {
     document.documentElement.classList.toggle("theme-night", Boolean(state.settings.night));
   }, [state.settings.night]);
+
+  if (!isHydrated) {
+    return <div className="page-loading" role="status">Restoring your workspace...</div>;
+  }
 
   return (
     <>

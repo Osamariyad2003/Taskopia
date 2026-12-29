@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useStore } from "../store";
+import { useStoreDispatch } from "../store";
 import { FEATURED_WORKSPACES, WORKSPACE_SECTIONS } from "../constants";
 
 function Confetti({ active }: { active: boolean }) {
@@ -300,7 +300,7 @@ const STEPS = [
 ];
 
 export default function Onboarding() {
-  const { dispatch } = useStore();
+  const dispatch = useStoreDispatch();
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [animating, setAnimating] = useState(false);
